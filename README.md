@@ -1,23 +1,28 @@
 # Onixar
 
-Espace personnel pour organiser ses tâches récurrentes et conserver un historique quotidien.
+Espace personnel pour organiser ses tâches récurrentes, conserver un historique quotidien et suivre ses sessions de concentration.
 
 ## Fonctionnalités
 
-- Tâches personnalisables avec répétition par jour de la semaine.
-- Validation et annulation des tâches pour chaque date.
-- Vue quotidienne avec progression, jours actifs et série actuelle.
-- Calendrier annuel en cases colorées, avec consultation des journées passées.
-- Historique conservé d'une année à l'autre.
-- Export et import des données au format JSON.
-- Interface responsive, pensée pour ordinateur et mobile.
+- Tâches récurrentes et validations quotidiennes.
+- Historique filtrable par catégorie et par année.
+- Calendrier d'activité.
+- Minuteur Pomodoro.
+- Comptes personnels par adresse e-mail.
+- Synchronisation des tâches, validations, historique et sessions de concentration avec Supabase.
+- Export et import JSON en sauvegarde complémentaire.
+- Interface responsive pour ordinateur et mobile.
 
-## Lancer le site
+## Stockage
 
-Le projet est un site statique : ouvre simplement `index.html` dans un navigateur, ou sers le dossier avec un serveur HTTP local.
+Les données principales sont stockées dans Supabase, dans une ligne privée associée à chaque compte. Les règles RLS empêchent un utilisateur de lire ou modifier les données d'un autre compte. Le navigateur conserve également une copie locale pour le fonctionnement et la migration initiale.
 
-## Stockage et confidentialité
+Pour retrouver ses données sur un autre appareil, se connecter avec le même compte. La suppression des données locales du navigateur n'efface pas les données distantes.
 
-Les données sont enregistrées dans le `localStorage` du navigateur utilisé. Elles restent sur cet appareil et dans ce navigateur ; elles ne sont pas synchronisées entre appareils et peuvent être perdues si les données du navigateur sont effacées. Utilise régulièrement le bouton d'export pour créer une sauvegarde JSON.
+## Authentification
 
-Le dépôt GitHub et le site publié via GitHub Pages sont publics. N'y stocke aucune information sensible.
+L'inscription utilise une adresse e-mail et un mot de passe. Si la confirmation par e-mail est activée dans Supabase Auth, il faut confirmer l'adresse avant la première connexion.
+
+## Développement
+
+Le projet est un site statique : ouvre `index.html` dans un navigateur ou sers le dossier avec un serveur HTTP local.
