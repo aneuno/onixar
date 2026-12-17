@@ -15,7 +15,7 @@
     dailyRunningTask,
     {id:"onixar-daily-sport",name:"Sport en général",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"},
     {id:"onixar-daily-bible",name:"Lire la Bible",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"},
-    {id:"onixar-daily-music",name:"Musique 3h",days:[0,1,2,3,5],createdAt:"2026-12-17"}
+    {id:"onixar-daily-music",name:"Composition",days:[0,1,2,3,5],createdAt:"2026-12-17",timerMinutes:180}
   ];
   const defaultData = () => ({version:1,tasks:dailyTasks.map(task=>({...task})),done:{},createdAt:new Date().toISOString()});
   let data = loadData();
@@ -25,6 +25,9 @@
   let toastTimer = null;
   let timerMode = "focus", timerMinutes = 25, timerRemaining = 1500, timerEndsAt = null, timerInterval = null;
   let focusStats = loadFocusStats();
+  const COMPOSITION_DURATION_MS = 10800000;
+  let compositionSessions = loadCompositionSessions();
+  let compositionInterval = null;
   const supabase = window.supabase.createClient(window.ONIXAR_SUPABASE_URL, window.ONIXAR_SUPABASE_KEY);
   let currentUser = null, cloudReady = false, loadedUserId = null, authLoadToken = 0, remoteSaveTimer = null, authMode = "login";
 
@@ -47,7 +50,7 @@
     } catch (error) { console.error("Impossible de lire la sauvegarde Onixar", error); return defaultData(); }
   }
 
-  function cloudPayload() { return {version:1,tasks:data.tasks,done:data.done,createdAt:data.createdAt,focusStats}; }
+  function cloudPayload() { return {version:1,tasks:data.tasks,done:data.done,createdAt:data.createdAt,focusStats,compositionSessions}; }
 
   function queueCloudSave() {
     if (!cloudReady || !currentUser) return;
@@ -109,6 +112,54 @@
     try { return JSON.parse(localStorage.getItem("onixar.focus.v1")) || {}; } catch (_) { return {}; }
   }
   function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); queueCloudSave(); }
+  function loadCompositionSessions() {
+    try { return JSON.parse(localStorage.getItem("onixar.composition.v1")) || {}; } catch (_) { return {}; }
+  }
+  function saveCompositionSessions() {
+    localStorage.setItem("onixar.composition.v1", JSON.stringify(compositionSessions));
+    queueCloudSave();
+  }
+  function compositionSession(iso=todayISO()) {
+    if (!compositionSessions[iso]) compositionSessions[iso] = {remainingMs:COMPOSITION_DURATION_MS,endsAt:null,completed:false};
+    return compositionSessions[iso];
+  }
+  function formatCompositionTime(ms) {
+    const total=Math.max(0,Math.ceil(ms/1000));
+    return [Math.floor(total/3600),Math.floor((total%3600)/60),total%60].map(n=>String(n).padStart(2,"0")).join(":");
+  }
+  function stopCompositionInterval() { if(compositionInterval)clearInterval(compositionInterval); compositionInterval=null; }
+  function renderCompositionTimer() {
+    const session=compositionSession(), remaining=session.endsAt?Math.max(0,session.endsAt-Date.now()):session.remainingMs;
+    document.querySelectorAll("[data-composition-time]").forEach(el=>el.textContent=formatCompositionTime(remaining));
+    document.querySelectorAll("[data-composition-action]").forEach(button=>{
+      button.textContent=session.completed?"Terminé":session.endsAt?"Mettre en pause":remaining<COMPOSITION_DURATION_MS?"Reprendre":"Commencer";
+      button.disabled=session.completed;
+    });
+    document.querySelectorAll("[data-composition-status]").forEach(el=>el.textContent=session.completed?"3 heures accomplies":session.endsAt?"Composition en cours":"En pause");
+  }
+  function finishComposition() {
+    stopCompositionInterval();
+    const session=compositionSession(); session.remainingMs=0;session.endsAt=null;session.completed=true;
+    const iso=Object.keys(compositionSessions).find(key=>compositionSessions[key]===session)||todayISO();
+    const done=completedSet(iso);done.add("onixar-daily-music");data.done[iso]=Array.from(done);
+    save();saveCompositionSessions();renderOverview();renderManagedTasks();showToast("Tes 3 heures de composition sont terminées.");
+  }
+  function tickComposition() {
+    const session=compositionSession();if(!session.endsAt){stopCompositionInterval();renderCompositionTimer();return;}
+    session.remainingMs=Math.max(0,session.endsAt-Date.now());
+    if(session.remainingMs<=0)finishComposition();else renderCompositionTimer();
+  }
+  function toggleCompositionTimer() {
+    const session=compositionSession();if(session.completed)return;
+    if(session.endsAt){session.remainingMs=Math.max(0,session.endsAt-Date.now());session.endsAt=null;stopCompositionInterval();}
+    else {if(session.remainingMs<=0)return;session.endsAt=Date.now()+session.remainingMs;stopCompositionInterval();compositionInterval=setInterval(tickComposition,250);}
+    saveCompositionSessions();renderCompositionTimer();
+  }
+  function restoreCompositionTimer() {
+    stopCompositionInterval();const session=compositionSession();
+    if(session.endsAt){if(session.endsAt<=Date.now())finishComposition();else compositionInterval=setInterval(tickComposition,250);}
+    renderCompositionTimer();
+  }
   function todayFocusCount() { return Number(focusStats[todayISO()] || 0); }
   function renderFocus() {
     $("focus-count").textContent = todayFocusCount();
@@ -170,6 +221,13 @@
     activeTasks(iso).forEach(task => {
       const done = completedSet(iso).has(task.id);
       const row = document.createElement("div"); row.className = "today-task"+(done?" done":"");
+      if(task.id==="onixar-daily-music"){
+        const name=document.createElement("span");name.className="task-name";name.textContent="Composition · objectif 3 heures";
+        const timer=document.createElement("strong");timer.className="composition-time";timer.dataset.compositionTime="";timer.textContent=formatCompositionTime(compositionSession(iso).remainingMs);
+        const action=document.createElement("button");action.type="button";action.className="composition-action";action.dataset.compositionAction="";action.addEventListener("click",toggleCompositionTimer);
+        const status=document.createElement("span");status.className="composition-status";status.dataset.compositionStatus="";
+        row.classList.add("composition-task");row.append(name,timer,action,status);list.append(row);renderCompositionTimer();return;
+      }
       const check = document.createElement("button"); check.className = "check-task"; check.type = "button"; check.setAttribute("aria-label",done?"Marquer comme non terminée":"Marquer comme terminée"); check.innerHTML = done ? "<span>✓</span>" : "";
       check.addEventListener("click", () => toggleTask(iso,task.id));
       const name = document.createElement("span"); name.className = "task-name"; name.textContent = task.name;
@@ -272,7 +330,7 @@
       const row=document.createElement("div");row.className="managed-task";
       const color=document.createElement("span");color.className="task-color";
       const info=document.createElement("div");info.className="managed-info";
-      const name=document.createElement("strong");name.textContent=task.name;
+      const name=document.createElement("strong");name.textContent=task.id==="onixar-daily-music"?"Composition · 3 heures":task.name;
       const days=document.createElement("span");days.textContent=task.days.length===7?"Tous les jours":task.days.length===0?"Aucun jour sélectionné":task.days.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>({0:"Dim",1:"Lun",2:"Mar",3:"Mer",4:"Jeu",5:"Ven",6:"Sam"})[d]).join(" · ");
       info.append(name,days);
       row.append(color,info);list.append(row);
@@ -329,6 +387,7 @@
       data={version:1,tasks:remote.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&Array.isArray(t.days)),done:remote.done,createdAt:remote.createdAt||new Date().toISOString()};
       dailyTasks.forEach(task=>{if(!data.tasks.some(existing=>existing.id===task.id))data.tasks.push({...task});});
       focusStats=remote.focusStats&&typeof remote.focusStats==="object"?remote.focusStats:{};
+      compositionSessions=remote.compositionSessions&&typeof remote.compositionSessions==="object"?remote.compositionSessions:compositionSessions;
     } else {
       const legacyExists=!!localStorage.getItem("onixar.data.v1") && !localStorage.getItem("onixar.cloud.migrated.v1");
       if(!legacyExists) { data=defaultData(); focusStats={}; }
@@ -339,12 +398,14 @@
     }
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
     localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));
+    localStorage.setItem("onixar.composition.v1",JSON.stringify(compositionSessions));
     localStorage.setItem("onixar.cloud.migrated.v1","1");
     loadedUserId=user.id; cloudReady=true;
     $("auth-gate").hidden=true; $("account-button").textContent=(user.email||user.user_metadata?.user_name||"O").slice(0,1).toUpperCase();
     $("account-button").title="Déconnexion · "+(user.email||user.user_metadata?.user_name||"GitHub");
     $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub";
     renderAll();
+    restoreCompositionTimer();
   }
 
   async function initializeAuth() {
