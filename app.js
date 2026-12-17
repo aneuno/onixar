@@ -112,7 +112,7 @@
     renderTimer();
   }
   function finishTimer() {
-    stopTimerInterval(); timerEndsAt = null; timerRemaining = 0;
+    stopTimerInterval(); timerEndsAt = null; timerRemaining = timerMinutes * 60;
     if (timerMode === "focus") {
       focusStats[todayISO()] = todayFocusCount() + 1; saveFocusStats();
       showToast("Session terminée. Bien joué !");
