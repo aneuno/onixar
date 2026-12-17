@@ -2,6 +2,64 @@
   "use strict";
 
   const STORAGE_KEY = "onixar.data.v1";
+  const SYNC_KEY = "onixar.sync.key";
+  const supabaseClient = window.supabase.createClient("https://rcuoxgaobukazticxbzy.supabase.co","sb_publishable_aCKH4QL9Q9o1706QlGNf1g_caAo5UzE");
+  let syncReady = false, syncTimer = null, syncBusy = false;
+  function cloudPayload(){return {version:1,tasks:data.tasks,done:data.done,focusStats,compositionSessions,createdAt:data.createdAt};}
+  function applyCloudPayload(value){
+    if(!value || !Array.isArray(value.tasks) || !value.done || typeof value.done!=="object") return false;
+    data={version:1,tasks:value.tasks,done:value.done,createdAt:value.createdAt||new Date().toISOString()};
+    focusStats=value.focusStats&&typeof value.focusStats==="object"?value.focusStats:{};
+    compositionSessions=value.compositionSessions&&typeof value.compositionSessions==="object"?value.compositionSessions:{};
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));
+    localStorage.setItem("onixar.composition.v1",JSON.stringify(compositionSessions));
+    return true;
+  }
+  async function syncUpload(){
+    const key=localStorage.getItem(SYNC_KEY); if(!key || !syncReady || syncBusy)return;
+    syncBusy=true;
+    try{
+      const {data:ok,error}=await supabaseClient.rpc("onixar_save_sync",{p_key:key,p_data:cloudPayload()});
+      if(error||!ok) throw error||new Error("Clé de synchronisation invalide");
+      const button=$("sync-button"); if(button)button.textContent="Synchronisé ✓";
+    }catch(error){console.error("Synchronisation Onixar impossible",error);showToast("Échec de synchronisation. Vérifie ta clé et ta connexion.");}
+    finally{syncBusy=false;}
+  }
+  function queueSync(){if(!localStorage.getItem(SYNC_KEY)||!syncReady)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncUpload,500);}
+  async function connectSyncKey(key){
+    const {data:remote,error}=await supabaseClient.rpc("onixar_get_sync",{p_key:key});
+    if(error)throw error;
+    if(remote && applyCloudPayload(remote)){save();renderAll();restoreCompositionTimer();}
+    else {localStorage.setItem(SYNC_KEY,key);syncReady=true;await syncUpload();}
+    localStorage.setItem(SYNC_KEY,key);syncReady=true;
+    $("sync-button").textContent="Synchronisé ✓";
+    showToast("Synchronisation activée sur cet appareil.");
+  }
+  async function createSyncKey(){
+    const {data:key,error}=await supabaseClient.rpc("onixar_create_sync");
+    if(error)throw error;
+    localStorage.setItem(SYNC_KEY,key);syncReady=true;await syncUpload();
+    window.prompt("Voici ta clé privée de synchronisation. Copie-la et colle-la sur ton mobile et tes autres navigateurs. Ne la partage avec personne :",key);
+    showToast("Espace de synchronisation créé.");
+  }
+  async function manageSync(){
+    const current=localStorage.getItem(SYNC_KEY)||"";
+    const entered=window.prompt("Synchronisation Onixar : colle ici ta clé depuis un autre appareil. Laisse vide pour créer une nouvelle synchronisation.\n\nTa clé actuelle est préremplie si cet appareil est déjà lié.",current);
+    if(entered===null)return;
+    try{if(!entered.trim())await createSyncKey();else await connectSyncKey(entered.trim());}
+    catch(error){console.error(error);showToast("Impossible d'activer la synchronisation : "+(error.message||"erreur réseau"));}
+  }
+  async function initializeSync(){
+    const key=localStorage.getItem(SYNC_KEY);if(!key)return;
+    try{
+      const {data:remote,error}=await supabaseClient.rpc("onixar_get_sync",{p_key:key});
+      if(error)throw error;
+      if(remote){applyCloudPayload(remote);syncReady=true;renderAll();restoreCompositionTimer();}
+      else {syncReady=true;await syncUpload();}
+      $("sync-button").textContent="Synchronisé ✓";
+    }catch(error){console.error("Chargement cloud Onixar impossible",error);showToast("Synchronisation indisponible. Tes données locales restent conservées.");}
+  }
   const DAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
   const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
   const $ = (id) => document.getElementById(id);
@@ -97,12 +155,12 @@
   function loadFocusStats() {
     try { return JSON.parse(localStorage.getItem("onixar.focus.v1")) || {}; } catch (_) { return {}; }
   }
-  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); }
+  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); queueSync(); }
   function loadCompositionSessions() {
     try { return JSON.parse(localStorage.getItem("onixar.composition.v1")) || {}; } catch (_) { return {}; }
   }
   function saveCompositionSessions() {
-    localStorage.setItem("onixar.composition.v1", JSON.stringify(compositionSessions));
+    localStorage.setItem("onixar.composition.v1", JSON.stringify(compositionSessions)); queueSync();
   }
   function compositionSession(iso=todayISO()) {
     if (!compositionSessions[iso]) compositionSessions[iso] = {remainingMs:COMPOSITION_DURATION_MS,endsAt:null,completed:false};
@@ -367,7 +425,7 @@
   $("history-task-select").addEventListener("change",event=>{historyTaskId=event.target.value;renderHistory();});
   $("prev-year").addEventListener("click",()=>{historyYear--;selectedDate=historyYear===new Date().getFullYear()?todayISO():historyYear+"-12-31";renderHistory();});
   $("next-year").addEventListener("click",()=>{if(historyYear<new Date().getFullYear()){historyYear++;selectedDate=todayISO();renderHistory();}});
-  $("export-button").addEventListener("click",exportData);
+  $("export-button").addEventListener("click",exportData);\n  $("sync-button").addEventListener("click",manageSync);
   $("import-button").addEventListener("click",()=>$("import-file").click());
   $("import-file").addEventListener("change",event=>importData(event.target.files[0]));
   renderAll();
