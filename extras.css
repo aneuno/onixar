@@ -134,3 +134,8 @@ h1{letter-spacing:-1.8px}
 .auth-footnote{text-align:center;color:#99958c;font-size:10px;line-height:1.5;margin:12px 0 0}
 .account-button{border:0;cursor:pointer;font:700 13px Manrope}
 @media(max-width:700px){.auth-card{padding:25px 21px}.auth-card h1{font-size:27px}}
+
+.github-login{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:24px;padding:14px 18px;border:1px solid #6c685e;border-radius:10px;background:#f4f3ef;color:#24231f;font:800 13px "DM Sans",sans-serif;cursor:pointer;transition:background .15s,transform .15s}
+.github-login:hover{background:#fff;transform:translateY(-1px)}
+.github-login:disabled{opacity:.6;cursor:wait;transform:none}
+.github-login svg{width:21px;height:21px;flex:none}
