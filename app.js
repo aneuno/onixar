@@ -134,10 +134,7 @@
   }
 
   function renderOverview() {
-    const iso = todayISO(), result = completion(iso), percent = Math.round(result.ratio*100);
-    $("today-percent").textContent = percent+"%";
-    $("today-count").textContent = result.count+" / "+result.total+" tâche"+(result.total>1?"s":"");
-    $("today-progress").style.width = percent+"%";
+    const iso = todayISO(), result = completion(iso);
     const list = $("today-task-list"); list.innerHTML = "";
     $("today-empty").hidden = result.total > 0;
     $("day-complete").hidden = !(result.total > 0 && result.count === result.total);
@@ -150,13 +147,6 @@
       const status = document.createElement("span"); status.className = "task-status"; status.textContent = done ? "TERMINÉ" : "";
       row.append(check,name,status); list.append(row);
     });
-    let activeDays = 0, streak = 0, cursor = parseISO(iso);
-    const start = new Date(cursor.getFullYear(),0,1);
-    for (let d = new Date(start); d <= cursor; d.setDate(d.getDate()+1)) if (isActiveDay(toISO(d))) activeDays++;
-    for (let d = new Date(cursor); isActiveDay(toISO(d)); d.setDate(d.getDate()-1)) streak++;
-    $("active-days").textContent = activeDays;
-    $("active-days-note").textContent = activeDays ? "Tu as déjà marqué "+activeDays+" jour"+(activeDays>1?"s":"")+" cette année." : "Ton parcours commence ici.";
-    $("streak-count").innerHTML = streak+' <small>jour'+(streak>1?"s":"")+"</small>";
     renderMiniCalendar();
   }
 
