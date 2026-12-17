@@ -16,6 +16,8 @@
   let historyYear = new Date().getFullYear();
   let editingId = null;
   let toastTimer = null;
+  let timerMode = "focus", timerMinutes = 25, timerRemaining = 1500, timerEndsAt = null, timerInterval = null;
+  let focusStats = loadFocusStats();
 
   function loadData() {
     try {
@@ -67,10 +69,62 @@
   function setView(view) {
     document.querySelectorAll(".view").forEach(el => el.classList.toggle("active", el.id === "view-"+view));
     document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.view === view));
-    $("breadcrumb-current").textContent = ({overview:"VUE D'ENSEMBLE",history:"HISTORIQUE",tasks:"MES TÂCHES"})[view];
+    $("breadcrumb-current").textContent = ({overview:"VUE D'ENSEMBLE",history:"HISTORIQUE",tasks:"MES TÂCHES",focus:"CONCENTRATION"})[view];
+    if (view === "focus") renderFocus();
     if (view === "history") renderHistory();
     if (view === "tasks") renderManagedTasks();
     window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  function loadFocusStats() {
+    try { return JSON.parse(localStorage.getItem("onixar.focus.v1")) || {}; } catch (_) { return {}; }
+  }
+  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); }
+  function todayFocusCount() { return Number(focusStats[todayISO()] || 0); }
+  function renderFocus() {
+    $("focus-count").textContent = todayFocusCount();
+    const note = localStorage.getItem("onixar.intention." + todayISO()) || "";
+    if ($("daily-intention").value !== note) $("daily-intention").value = note;
+    $("intention-count").textContent = $("daily-intention").value.length + " / 240";
+    renderTimer();
+  }
+  function renderTimer() {
+    const mins = Math.floor(timerRemaining / 60), secs = timerRemaining % 60;
+    $("timer-display").textContent = String(mins).padStart(2,"0") + ":" + String(secs).padStart(2,"0");
+    $("timer-start").textContent = timerEndsAt ? "En cours…" : (timerRemaining < timerMinutes * 60 ? "Reprendre" : "Commencer");
+    $("timer-start").disabled = Boolean(timerEndsAt);
+    $("timer-label").textContent = timerEndsAt ? "RESTE CONCENTRÉ" : (timerRemaining < timerMinutes * 60 ? "EN PAUSE" : "PRÊT À COMMENCER");
+    $("timer-ring").style.setProperty("--timer-progress", (1 - timerRemaining / (timerMinutes * 60)) * 360 + "deg");
+  }
+  function stopTimerInterval() { if (timerInterval) clearInterval(timerInterval); timerInterval = null; }
+  function startTimer() {
+    if (timerEndsAt) return;
+    timerEndsAt = Date.now() + timerRemaining * 1000;
+    stopTimerInterval();
+    timerInterval = setInterval(() => {
+      timerRemaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+      renderTimer();
+      if (timerRemaining <= 0) finishTimer();
+    }, 250);
+    renderTimer();
+  }
+  function finishTimer() {
+    stopTimerInterval(); timerEndsAt = null; timerRemaining = 0;
+    if (timerMode === "focus") {
+      focusStats[todayISO()] = todayFocusCount() + 1; saveFocusStats();
+      showToast("Session terminée. Bien joué !");
+      $("focus-count").textContent = todayFocusCount();
+      $("timer-hint").textContent = "Une session de plus accomplie. Prends une pause si tu en as besoin.";
+    } else showToast("Pause terminée. Tu peux reprendre quand tu veux.");
+    renderTimer();
+    $("timer-start").disabled = false;
+    $("timer-start").textContent = "Recommencer";
+  }
+  function resetTimer(minutes = timerMinutes, mode = timerMode) {
+    stopTimerInterval(); timerEndsAt = null; timerMode = mode; timerMinutes = minutes; timerRemaining = minutes * 60;
+    document.querySelectorAll(".timer-mode").forEach(button => button.classList.toggle("active", button.dataset.mode === mode));
+    $("timer-hint").textContent = mode === "focus" ? "Éloigne les distractions et concentre-toi sur une seule tâche." : "Profite de cette pause pour respirer et bouger un peu.";
+    renderTimer();
   }
 
   function renderHeader() {
@@ -252,11 +306,19 @@
     reader.readAsText(file);
   }
 
-  function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();}
+  function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();if($("view-focus").classList.contains("active"))renderFocus();}
 
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
   $("new-task-button").addEventListener("click",()=>openTaskModal());
+  document.querySelectorAll(".timer-mode").forEach(button => button.addEventListener("click", () => resetTimer(Number(button.dataset.minutes), button.dataset.mode)));
+  $("timer-start").addEventListener("click", startTimer);
+  $("timer-reset").addEventListener("click", () => resetTimer());
+  $("daily-intention").addEventListener("input", () => {
+    const value = $("daily-intention").value;
+    localStorage.setItem("onixar.intention." + todayISO(), value);
+    $("intention-count").textContent = value.length + " / 240";
+  });
   $("empty-new-task").addEventListener("click",()=>openTaskModal());
   $("close-modal").addEventListener("click",closeTaskModal);
   $("cancel-task").addEventListener("click",closeTaskModal);
