@@ -319,7 +319,7 @@
   async function enterApp(user) {
     if (loadedUserId===user.id && cloudReady) return;
     const token=++authLoadToken; currentUser=user; cloudReady=false;
-    $("auth-submit").disabled=true; $("auth-submit").textContent="Chargement…"; setAuthMessage("Récupération de tes données…");
+    $("github-login").disabled=true; $("github-login").textContent="Chargement de tes données…"; setAuthMessage("Récupération de tes données…");
     const {data:record,error}=await supabase.from("user_data").select("data").eq("user_id",user.id).maybeSingle();
     if(token!==authLoadToken) return;
     if(error) throw error;
@@ -339,9 +339,9 @@
     localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));
     localStorage.setItem("onixar.cloud.migrated.v1","1");
     loadedUserId=user.id; cloudReady=true;
-    $("auth-gate").hidden=true; $("account-button").textContent=(user.email||"O").slice(0,1).toUpperCase();
-    $("account-button").title="Déconnexion · "+(user.email||"");
-    $("auth-submit").disabled=false; $("auth-submit").textContent="Se connecter";
+    $("auth-gate").hidden=true; $("account-button").textContent=(user.email||user.user_metadata?.user_name||"O").slice(0,1).toUpperCase();
+    $("account-button").title="Déconnexion · "+(user.email||user.user_metadata?.user_name||"GitHub");
+    $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub";
     renderAll();
   }
 
@@ -349,39 +349,20 @@
     $("auth-gate").hidden=false;
     supabase.auth.onAuthStateChange((event,session)=>{
       if(event==="SIGNED_OUT") { authLoadToken++; currentUser=null;cloudReady=false;loadedUserId=null;$("auth-gate").hidden=false;$("account-button").textContent="O"; }
-      else if(session?.user) setTimeout(()=>enterApp(session.user).catch(error=>{console.error(error);setAuthMessage("Impossible de charger tes données : "+(error.message||"erreur réseau"),true);$("auth-submit").disabled=false;}),0);
+      else if(session?.user) setTimeout(()=>enterApp(session.user).catch(error=>{console.error(error);setAuthMessage("Impossible de charger tes données : "+(error.message||"erreur réseau"),true);$("github-login").disabled=false;}),0);
     });
     const {data:{session},error}=await supabase.auth.getSession();
     if(error) throw error;
     if(session?.user) await enterApp(session.user);
   }
 
-  $("auth-switch").addEventListener("click",()=>{
-    authMode=authMode==="login"?"signup":"login";
-    $("auth-title").innerHTML=authMode==="login"?"Retrouve ton espace<span class=\"accent\">.</span>":"Crée ton espace<span class=\"accent\">.</span>";
-    $("auth-submit").textContent=authMode==="login"?"Se connecter":"Créer mon compte";
-    $("auth-switch").textContent=authMode==="login"?"Créer un compte":"J’ai déjà un compte";
-    $("auth-password").autocomplete=authMode==="login"?"current-password":"new-password";
-    setAuthMessage("");
-  });
-
-  $("auth-form").addEventListener("submit",async event=>{
-    event.preventDefault();
-    const email=$("auth-email").value.trim(),password=$("auth-password").value;
-    $("auth-submit").disabled=true; $("auth-submit").textContent="Patiente…"; setAuthMessage("");
-    try {
-      if(authMode==="signup") {
-        const {data:result,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
-        if(error) throw error;
-        if(result.session?.user) await enterApp(result.session.user);
-        else setAuthMessage("Compte créé. Vérifie ta boîte mail et confirme ton adresse avant de te connecter.");
-      } else {
-        const {data:result,error}=await supabase.auth.signInWithPassword({email,password});
-        if(error) throw error;
-        await enterApp(result.user);
-      }
-    } catch(error) { setAuthMessage(error.message||"Une erreur est survenue.",true); }
-    finally { $("auth-submit").disabled=false; if(!$("auth-gate").hidden) $("auth-submit").textContent=authMode==="login"?"Se connecter":"Créer mon compte"; }
+  $("github-login").addEventListener("click",async()=>{
+    $("github-login").disabled=true; $("github-login").textContent="Redirection vers GitHub…"; setAuthMessage("");
+    const {error}=await supabase.auth.signInWithOAuth({
+      provider:"github",
+      options:{redirectTo:window.location.origin+window.location.pathname,scopes:"read:user user:email"}
+    });
+    if(error) { setAuthMessage(error.message||"Connexion GitHub impossible.",true); $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub"; }
   });
 
   $("account-button").addEventListener("click",async()=>{
