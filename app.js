@@ -83,9 +83,6 @@
   function todayFocusCount() { return Number(focusStats[todayISO()] || 0); }
   function renderFocus() {
     $("focus-count").textContent = todayFocusCount();
-    const note = localStorage.getItem("onixar.intention." + todayISO()) || "";
-    if ($("daily-intention").value !== note) $("daily-intention").value = note;
-    $("intention-count").textContent = $("daily-intention").value.length + " / 240";
     renderTimer();
   }
   function renderTimer() {
@@ -317,11 +314,6 @@
   document.querySelectorAll(".timer-mode").forEach(button => button.addEventListener("click", () => resetTimer(Number(button.dataset.minutes), button.dataset.mode)));
   $("timer-start").addEventListener("click", startTimer);
   $("timer-reset").addEventListener("click", () => resetTimer());
-  $("daily-intention").addEventListener("input", () => {
-    const value = $("daily-intention").value;
-    localStorage.setItem("onixar.intention." + todayISO(), value);
-    $("intention-count").textContent = value.length + " / 240";
-  });
   $("empty-new-task").addEventListener("click",()=>openTaskModal());
   $("close-modal").addEventListener("click",closeTaskModal);
   $("cancel-task").addEventListener("click",closeTaskModal);
