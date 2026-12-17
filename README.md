@@ -20,4 +20,4 @@ Le projet est un site statique : ouvre simplement `index.html` dans un navigateu
 
 Les données sont enregistrées dans le `localStorage` du navigateur utilisé. Elles restent sur cet appareil et dans ce navigateur ; elles ne sont pas synchronisées entre appareils et peuvent être perdues si les données du navigateur sont effacées. Utilise régulièrement le bouton d'export pour créer une sauvegarde JSON.
 
-Le dépôt GitHub est privé. Cela ne rend pas automatiquement privé un site publié via un hébergeur : avant tout déploiement public, il faudra mettre en place un véritable contrôle d'accès.
+Le dépôt GitHub et le site publié via GitHub Pages sont publics. N'y stocke aucune information sensible.
