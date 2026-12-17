@@ -14,7 +14,8 @@
   const dailyTasks = [
     dailyRunningTask,
     {id:"onixar-daily-sport",name:"Sport en général",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"},
-    {id:"onixar-daily-bible",name:"Lire la Bible",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"}
+    {id:"onixar-daily-bible",name:"Lire la Bible",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"},
+    {id:"onixar-daily-music",name:"Musique 3h",days:[0,1,2,3,5],createdAt:"2026-12-17"}
   ];
   const defaultData = () => ({version:1,tasks:dailyTasks.map(task=>({...task})),done:{},createdAt:new Date().toISOString()});
   let data = loadData();
@@ -326,6 +327,7 @@
     if(record && record.data && Array.isArray(record.data.tasks) && record.data.done && typeof record.data.done==="object") {
       const remote=record.data;
       data={version:1,tasks:remote.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&Array.isArray(t.days)),done:remote.done,createdAt:remote.createdAt||new Date().toISOString()};
+      dailyTasks.forEach(task=>{if(!data.tasks.some(existing=>existing.id===task.id))data.tasks.push({...task});});
       focusStats=remote.focusStats&&typeof remote.focusStats==="object"?remote.focusStats:{};
     } else {
       const legacyExists=!!localStorage.getItem("onixar.data.v1") && !localStorage.getItem("onixar.cloud.migrated.v1");
