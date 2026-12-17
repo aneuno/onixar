@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="extras.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
   <script>window.ONIXAR_SUPABASE_URL="https://rcuoxgaobukazticxbzy.supabase.co";window.ONIXAR_SUPABASE_KEY="sb_publishable_aCKH4QL9Q9o1706QlGNf1g_caAo5UzE";</script>
-  <script src="app.js?v=login-fix-71fff89" defer></script>
+  <script src="app.js?v=composition-timer" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -27,7 +27,7 @@
         <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span> Vue d'ensemble</button>
         <button class="nav-item" data-view="history"><span class="nav-icon">▦</span> Historique</button>
         <button class="nav-item" data-view="tasks"><span class="nav-icon">☷</span> Mes tâches</button>
-
+        <button class="nav-item" data-view="focus"><span class="nav-icon">◷</span> Concentration</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-note"><span class="privacy-dot"></span><div><strong>Ton espace</strong><small>Données synchronisées avec ton compte</small></div></div>
@@ -72,7 +72,19 @@
         <footer class="page-footer">ONIXAR <span>—</span> Construis ton rythme, un jour à la fois.</footer>
       </section>
 
-<section class="view" id="view-history">
+<section class="view" id="view-focus">
+        <div class="page-heading"><div><div class="eyebrow">PRENDS TON TEMPS</div><h1>Concentration<span class="accent">.</span></h1><p class="subtitle">Une chose à la fois. Le reste peut attendre.</p></div><div class="focus-counter"><span>SESSIONS TERMINÉES AUJOURD'HUI</span><strong id="focus-count">0</strong></div></div>
+        <div class="focus-layout">
+          <section class="panel timer-panel"><div class="eyebrow">MINUTEUR POMODORO</div>
+            <div class="timer-modes"><button class="timer-mode active" data-minutes="25" data-mode="focus">Concentration · 25 min</button><button class="timer-mode" data-minutes="5" data-mode="short">Pause courte · 5 min</button><button class="timer-mode" data-minutes="15" data-mode="long">Pause longue · 15 min</button></div>
+            <div class="timer-ring" id="timer-ring"><div><strong id="timer-display">25:00</strong><span id="timer-label">PRÊT À COMMENCER</span></div></div>
+            <div class="timer-actions"><button class="primary-button" id="timer-start">Commencer</button><button class="secondary-button" id="timer-reset">Réinitialiser</button></div>
+            <p class="timer-hint" id="timer-hint">Éloigne les distractions et concentre-toi sur une seule tâche.</p>
+          </section>
+        </div><footer class="page-footer">Le minuteur fonctionne dans cet onglet. Tes sessions sont enregistrées sur cet appareil.</footer>
+      </section>
+      
+      <section class="view" id="view-history">
         <div class="page-heading"><div><div class="eyebrow">TON PARCOURS</div><h1>Historique<span class="accent">.</span></h1><p class="subtitle">Chaque journée laisse une trace. Rien ne se perd.</p></div><div class="year-switch"><button id="prev-year" aria-label="Année précédente">‹</button><strong id="history-year"></strong><button id="next-year" aria-label="Année suivante">›</button></div></div>
         <section class="panel history-panel">
           <div class="history-category"><label for="history-task-select">CATÉGORIE</label><select id="history-task-select" aria-label="Catégorie de l’historique"></select></div>
