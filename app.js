@@ -20,6 +20,7 @@
   let data = loadData();
   let selectedDate = todayISO();
   let historyYear = new Date().getFullYear();
+  let historyTaskId = null;
   let toastTimer = null;
   let timerMode = "focus", timerMinutes = 25, timerRemaining = 1500, timerEndsAt = null, timerInterval = null;
   let focusStats = loadFocusStats();
@@ -180,23 +181,41 @@
     $("year-completed").textContent=active+" jour"+(active>1?"s":"")+" actif"+(active>1?"s":"")+" ce mois";
   }
 
+  function selectedHistoryTask() {
+    return data.tasks.find(task => task.id === historyTaskId) || data.tasks[0] || null;
+  }
+
+  function historyTaskDone(iso) {
+    const task = selectedHistoryTask();
+    return !!task && completedSet(iso).has(task.id);
+  }
+
   function getYearStats(year) {
     let active=0, done=0, best=0, current=0;
-    const today = todayISO(), days = new Date(year,11,31).getDate();
+    const today = todayISO();
     for(let m=0;m<12;m++){
       const count = new Date(year,m+1,0).getDate();
       for(let d=1;d<=count;d++){
         const iso=toISO(new Date(year,m,d));
         if(iso>today) continue;
-        const c=completion(iso);
-        done+=c.count;
-        if(c.count>0){active++;current++;best=Math.max(best,current);} else current=0;
+        if(historyTaskDone(iso)){active++;done++;current++;best=Math.max(best,current);}
+        else current=0;
       }
     }
     return {active,done,best};
   }
 
   function renderHistory() {
+    const selector=$("history-task-select");
+    selector.innerHTML="";
+    data.tasks.forEach(task=>{
+      const option=document.createElement("option");
+      option.value=task.id;
+      option.textContent=task.name;
+      selector.append(option);
+    });
+    if(!historyTaskId || !data.tasks.some(task=>task.id===historyTaskId)) historyTaskId=data.tasks[0]?.id || null;
+    selector.value=historyTaskId || "";
     const year=historyYear, today=todayISO(), stats=getYearStats(year);
     $("history-year").textContent=year;
     $("next-year").disabled=year>=new Date().getFullYear();
@@ -211,22 +230,22 @@
     grid.style.gridTemplateColumns="repeat("+weeks+",13px)";
     for(let i=0;i<offset;i++){const blank=document.createElement("span");blank.className="heat-day empty";grid.append(blank);}
     for(let day=1;day<=total;day++){
-      const date=new Date(year,0,day), iso=toISO(date), level=activityLevel(iso);
+      const date=new Date(year,0,day), iso=toISO(date), level=historyTaskDone(iso)?4:0;
       const cell=document.createElement("button");cell.type="button";cell.className="heat-day level-"+level+(iso>today?" future":"")+(iso===selectedDate?" selected":"");
-      cell.title=dateLabel(iso)+ " · "+completion(iso).count+"/"+completion(iso).total+" tâche(s)";
+      cell.title=dateLabel(iso)+ " · "+(historyTaskDone(iso)?"Terminé":"Non terminé");
       cell.setAttribute("aria-label",cell.title);cell.addEventListener("click",()=>selectHistoryDay(iso));
       grid.append(cell);
     }
     $("selected-date").textContent=selectedDate===todayISO()?"Aujourd'hui · "+dateLabel(selectedDate):dateLabel(selectedDate);
-    const selected=completion(selectedDate);
-    $("selected-detail").textContent=selected.count+" tâche"+(selected.count>1?"s":"")+" terminée"+(selected.count>1?"s":"")+" sur "+selected.total+" prévue"+(selected.total>1?"s":"")+" · "+Math.round(selected.ratio*100)+"%";
+    const task=selectedHistoryTask();
+    $("selected-detail").textContent=task?(historyTaskDone(selectedDate)?"« "+task.name+" » : terminé":"« "+task.name+" » : non terminé"):"Aucune catégorie disponible.";
   }
 
   function selectHistoryDay(iso) {
     selectedDate=iso;
-    const selected=completion(iso);
+    const task=selectedHistoryTask();
     $("selected-date").textContent=iso===todayISO()?"Aujourd'hui · "+dateLabel(iso):dateLabel(iso);
-    $("selected-detail").textContent=selected.count+" tâche"+(selected.count>1?"s":"")+" terminée"+(selected.count>1?"s":"")+" sur "+selected.total+" prévue"+(selected.total>1?"s":"")+" · "+Math.round(selected.ratio*100)+"%";
+    $("selected-detail").textContent=task?(historyTaskDone(iso)?"« "+task.name+" » : terminé":"« "+task.name+" » : non terminé"):"Aucune catégorie disponible.";
     $("heatmap").querySelectorAll(".heat-day").forEach(cell=>cell.classList.toggle("selected",cell.title.startsWith(dateLabel(iso))));
   }
 
@@ -284,6 +303,7 @@
   document.querySelectorAll(".timer-mode").forEach(button => button.addEventListener("click", () => resetTimer(Number(button.dataset.minutes), button.dataset.mode)));
   $("timer-start").addEventListener("click", startTimer);
   $("timer-reset").addEventListener("click", () => resetTimer());
+  $("history-task-select").addEventListener("change",event=>{historyTaskId=event.target.value;renderHistory();});
   $("prev-year").addEventListener("click",()=>{historyYear--;selectedDate=historyYear===new Date().getFullYear()?todayISO():historyYear+"-12-31";renderHistory();});
   $("next-year").addEventListener("click",()=>{if(historyYear<new Date().getFullYear()){historyYear++;selectedDate=todayISO();renderHistory();}});
   $("export-button").addEventListener("click",exportData);
