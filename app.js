@@ -369,7 +369,7 @@
     reader.readAsText(file);
   }
 
-  function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();}
+  function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();if($("view-focus").classList.contains("active"))renderFocus();}
 
   function setAuthMessage(message, isError=false) {
     const el=$("auth-message"); el.textContent=message; el.classList.toggle("error",isError);
