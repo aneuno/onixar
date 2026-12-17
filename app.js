@@ -360,7 +360,7 @@
     $("github-login").disabled=true; $("github-login").textContent="Redirection vers GitHub…"; setAuthMessage("");
     const {error}=await supabase.auth.signInWithOAuth({
       provider:"github",
-      options:{redirectTo:window.location.origin+window.location.pathname,scopes:"read:user user:email"}
+      options:{redirectTo:"https://aneuno.github.io/onixar/",scopes:"read:user user:email"}
     });
     if(error) { setAuthMessage(error.message||"Connexion GitHub impossible.",true); $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub"; }
   });
