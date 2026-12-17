@@ -24,6 +24,8 @@
   let toastTimer = null;
   let timerMode = "focus", timerMinutes = 25, timerRemaining = 1500, timerEndsAt = null, timerInterval = null;
   let focusStats = loadFocusStats();
+  const supabase = window.supabase.createClient(window.ONIXAR_SUPABASE_URL, window.ONIXAR_SUPABASE_KEY);
+  let currentUser = null, cloudReady = false, loadedUserId = null, authLoadToken = 0, remoteSaveTimer = null, authMode = "login";
 
   function loadData() {
     try {
@@ -44,8 +46,20 @@
     } catch (error) { console.error("Impossible de lire la sauvegarde Onixar", error); return defaultData(); }
   }
 
+  function cloudPayload() { return {version:1,tasks:data.tasks,done:data.done,createdAt:data.createdAt,focusStats}; }
+
+  function queueCloudSave() {
+    if (!cloudReady || !currentUser) return;
+    clearTimeout(remoteSaveTimer);
+    remoteSaveTimer = setTimeout(async () => {
+      const snapshot = cloudPayload();
+      const {error} = await supabase.from("user_data").upsert({user_id:currentUser.id,data:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+      if (error) { console.error("Synchronisation Onixar impossible",error); showToast("Synchronisation impossible. Vérifie ta connexion."); }
+    },450);
+  }
+
   function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); queueCloudSave(); }
     catch (error) { showToast("Sauvegarde impossible : espace de stockage indisponible."); console.error(error); }
   }
 
@@ -93,7 +107,7 @@
   function loadFocusStats() {
     try { return JSON.parse(localStorage.getItem("onixar.focus.v1")) || {}; } catch (_) { return {}; }
   }
-  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); }
+  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); queueCloudSave(); }
   function todayFocusCount() { return Number(focusStats[todayISO()] || 0); }
   function renderFocus() {
     $("focus-count").textContent = todayFocusCount();
@@ -298,6 +312,84 @@
 
   function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();if($("view-focus").classList.contains("active"))renderFocus();}
 
+  function setAuthMessage(message, isError=false) {
+    const el=$("auth-message"); el.textContent=message; el.classList.toggle("error",isError);
+  }
+
+  async function enterApp(user) {
+    if (loadedUserId===user.id && cloudReady) return;
+    const token=++authLoadToken; currentUser=user; cloudReady=false;
+    $("auth-submit").disabled=true; $("auth-submit").textContent="Chargement…"; setAuthMessage("Récupération de tes données…");
+    const {data:record,error}=await supabase.from("user_data").select("data").eq("user_id",user.id).maybeSingle();
+    if(token!==authLoadToken) return;
+    if(error) throw error;
+    if(record && record.data && Array.isArray(record.data.tasks) && record.data.done && typeof record.data.done==="object") {
+      const remote=record.data;
+      data={version:1,tasks:remote.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&Array.isArray(t.days)),done:remote.done,createdAt:remote.createdAt||new Date().toISOString()};
+      focusStats=remote.focusStats&&typeof remote.focusStats==="object"?remote.focusStats:{};
+    } else {
+      const legacyExists=!!localStorage.getItem("onixar.data.v1") && !localStorage.getItem("onixar.cloud.migrated.v1");
+      if(!legacyExists) { data=defaultData(); focusStats={}; }
+      const payload=cloudPayload();
+      const {error:writeError}=await supabase.from("user_data").upsert({user_id:user.id,data:payload,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+      if(token!==authLoadToken) return;
+      if(writeError) throw writeError;
+    }
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));
+    localStorage.setItem("onixar.cloud.migrated.v1","1");
+    loadedUserId=user.id; cloudReady=true;
+    $("auth-gate").hidden=true; $("account-button").textContent=(user.email||"O").slice(0,1).toUpperCase();
+    $("account-button").title="Déconnexion · "+(user.email||"");
+    $("auth-submit").disabled=false; $("auth-submit").textContent="Se connecter";
+    renderAll();
+  }
+
+  async function initializeAuth() {
+    $("auth-gate").hidden=false;
+    supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_OUT") { authLoadToken++; currentUser=null;cloudReady=false;loadedUserId=null;$("auth-gate").hidden=false;$("account-button").textContent="O"; }
+      else if(session?.user) setTimeout(()=>enterApp(session.user).catch(error=>{console.error(error);setAuthMessage("Impossible de charger tes données : "+(error.message||"erreur réseau"),true);$("auth-submit").disabled=false;}),0);
+    });
+    const {data:{session},error}=await supabase.auth.getSession();
+    if(error) throw error;
+    if(session?.user) await enterApp(session.user);
+  }
+
+  $("auth-switch").addEventListener("click",()=>{
+    authMode=authMode==="login"?"signup":"login";
+    $("auth-title").innerHTML=authMode==="login"?"Retrouve ton espace<span class=\"accent\">.</span>":"Crée ton espace<span class=\"accent\">.</span>";
+    $("auth-submit").textContent=authMode==="login"?"Se connecter":"Créer mon compte";
+    $("auth-switch").textContent=authMode==="login"?"Créer un compte":"J’ai déjà un compte";
+    $("auth-password").autocomplete=authMode==="login"?"current-password":"new-password";
+    setAuthMessage("");
+  });
+
+  $("auth-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const email=$("auth-email").value.trim(),password=$("auth-password").value;
+    $("auth-submit").disabled=true; $("auth-submit").textContent="Patiente…"; setAuthMessage("");
+    try {
+      if(authMode==="signup") {
+        const {data:result,error}=await supabase.auth.signUp({email,password});
+        if(error) throw error;
+        if(result.session?.user) await enterApp(result.session.user);
+        else setAuthMessage("Compte créé. Vérifie ta boîte mail et confirme ton adresse avant de te connecter.");
+      } else {
+        const {data:result,error}=await supabase.auth.signInWithPassword({email,password});
+        if(error) throw error;
+        await enterApp(result.user);
+      }
+    } catch(error) { setAuthMessage(error.message||"Une erreur est survenue.",true); }
+    finally { $("auth-submit").disabled=false; if(!$("auth-gate").hidden) $("auth-submit").textContent=authMode==="login"?"Se connecter":"Créer mon compte"; }
+  });
+
+  $("account-button").addEventListener("click",async()=>{
+    if(!currentUser)return;
+    if(remoteSaveTimer) { clearTimeout(remoteSaveTimer); remoteSaveTimer=null; const {error}=await supabase.from("user_data").upsert({user_id:currentUser.id,data:cloudPayload(),updated_at:new Date().toISOString()},{onConflict:"user_id"}); if(error) showToast("La dernière sauvegarde n’a pas pu être synchronisée."); }
+    await supabase.auth.signOut();
+  });
+
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
   document.querySelectorAll(".timer-mode").forEach(button => button.addEventListener("click", () => resetTimer(Number(button.dataset.minutes), button.dataset.mode)));
@@ -310,4 +402,5 @@
   $("import-button").addEventListener("click",()=>$("import-file").click());
   $("import-file").addEventListener("change",event=>importData(event.target.files[0]));
   renderAll();
+  initializeAuth().catch(error=>{console.error("Initialisation Supabase impossible",error);setAuthMessage("Connexion au service impossible : "+(error.message||"erreur réseau"),true);});
 })();
