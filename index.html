@@ -55,7 +55,7 @@
           <section class="panel today-panel">
             <div class="panel-heading"><div><div class="eyebrow">AUJOURD'HUI</div><h2>Ta journée</h2></div><button class="text-button" data-go="tasks">Gérer les tâches <span>↗</span></button></div>
             <div id="today-task-list" class="task-list"></div>
-            <div id="today-empty" class="empty-state"><div class="empty-orbit">＋</div><strong>Rien de prévu pour aujourd'hui</strong><p>Ajoute tes premières tâches pour construire ta routine.</p><button class="primary-button" data-go="tasks">Créer une tâche</button></div>
+            <div id="today-empty" class="empty-state"><div class="empty-orbit">＋</div><strong>Rien de prévu pour aujourd'hui</strong><p>Ta liste sera mise à jour directement depuis cette conversation.</p></div>
             <div class="day-complete" id="day-complete" hidden><span>✦</span> Toutes les tâches du jour sont terminées. Bien joué !</div>
           </section>
 
@@ -94,29 +94,17 @@
       </section>
 
       <section class="view" id="view-tasks">
-        <div class="page-heading"><div><div class="eyebrow">TON ORGANISATION</div><h1>Mes tâches<span class="accent">.</span></h1><p class="subtitle">Crée des habitudes adaptées à tes journées.</p></div><button class="primary-button add-task-main" id="new-task-button"><span>＋</span> Nouvelle tâche</button></div>
+        <div class="page-heading"><div><div class="eyebrow">TON ORGANISATION</div><h1>Mes tâches<span class="accent">.</span></h1><p class="subtitle">Tes habitudes et tâches prévues.</p></div></div>
         <section class="panel task-manager">
-          <div class="manager-head"><div><h2>Ta routine</h2><p>Les tâches apparaissent automatiquement les jours sélectionnés.</p></div><span class="task-total" id="task-total">0 tâche</span></div>
+          <div class="manager-head"><div><h2>Ta routine</h2><p>Les tâches sont gérées directement depuis cette conversation.</p></div><span class="task-total" id="task-total">0 tâche</span></div>
           <div id="managed-task-list" class="managed-task-list"></div>
-          <div class="manager-empty" id="manager-empty"><div class="empty-orbit">＋</div><strong>Ta liste est encore vide</strong><p>Ajoute une tâche et choisis les jours où tu souhaites la réaliser.</p><button class="primary-button" id="empty-new-task">Créer ma première tâche</button></div>
+          <div class="manager-empty" id="manager-empty"><div class="empty-orbit">☷</div><strong>Ta liste est encore vide</strong><p>Dis-moi ici quelles tâches tu souhaites ajouter.</p></div>
         </section>
-        <footer class="page-footer">Tu peux modifier ta routine à tout moment. Les validations déjà enregistrées restent dans ton historique.</footer>
+        <footer class="page-footer">Demande-moi ici d’ajouter, modifier ou retirer une tâche. Les validations déjà enregistrées restent dans ton historique.</footer>
       </section>
     </main>
   </div>
 
-  <div class="modal-backdrop" id="task-modal" hidden>
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-header"><div><div class="eyebrow">PERSONNALISATION</div><h2 id="modal-title">Nouvelle tâche</h2></div><button class="icon-button close-modal" id="close-modal" aria-label="Fermer">×</button></div>
-      <form id="task-form">
-        <label class="field-label" for="task-name">Nom de la tâche</label><input id="task-name" class="text-input" maxlength="70" placeholder="Ex. Lire pendant 20 minutes" required>
-        <label class="field-label">Répétition</label><div class="weekday-picker" id="weekday-picker">
-          <label><input type="checkbox" value="1" checked><span>L</span></label><label><input type="checkbox" value="2" checked><span>M</span></label><label><input type="checkbox" value="3" checked><span>M</span></label><label><input type="checkbox" value="4" checked><span>J</span></label><label><input type="checkbox" value="5" checked><span>V</span></label><label><input type="checkbox" value="6"><span>S</span></label><label><input type="checkbox" value="0"><span>D</span></label>
-        </div>
-        <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-task">Annuler</button><button type="submit" class="primary-button" id="save-task">Enregistrer</button></div>
-      </form>
-    </section>
-  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
