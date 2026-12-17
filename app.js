@@ -91,14 +91,17 @@
   function renderTimer() {
     const mins = Math.floor(timerRemaining / 60), secs = timerRemaining % 60;
     $("timer-display").textContent = String(mins).padStart(2,"0") + ":" + String(secs).padStart(2,"0");
-    $("timer-start").textContent = timerEndsAt ? "En cours…" : (timerRemaining < timerMinutes * 60 ? "Reprendre" : "Commencer");
-    $("timer-start").disabled = Boolean(timerEndsAt);
+    $("timer-start").textContent = timerEndsAt ? "Mettre en pause" : (timerRemaining < timerMinutes * 60 ? "Reprendre" : "Commencer");
+    $("timer-start").disabled = false;
     $("timer-label").textContent = timerEndsAt ? "RESTE CONCENTRÉ" : (timerRemaining < timerMinutes * 60 ? "EN PAUSE" : "PRÊT À COMMENCER");
     $("timer-ring").style.setProperty("--timer-progress", (1 - timerRemaining / (timerMinutes * 60)) * 360 + "deg");
   }
   function stopTimerInterval() { if (timerInterval) clearInterval(timerInterval); timerInterval = null; }
   function startTimer() {
-    if (timerEndsAt) return;
+    if (timerEndsAt) {
+      timerRemaining = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+      timerEndsAt = null; stopTimerInterval(); renderTimer(); return;
+    }
     timerEndsAt = Date.now() + timerRemaining * 1000;
     stopTimerInterval();
     timerInterval = setInterval(() => {
