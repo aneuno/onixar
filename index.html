@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c12">
+  <meta name="description" content="Onixar — ton espace personnel pour organiser tes journées et suivre tes habitudes.">
+  <title>Onixar — Espace personnel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Onixar accueil">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>onixar</span>
+      </a>
+      <div class="side-label">ESPACE PERSONNEL</div>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span> Vue d'ensemble</button>
+        <button class="nav-item" data-view="history"><span class="nav-icon">▦</span> Historique</button>
+        <button class="nav-item" data-view="tasks"><span class="nav-icon">☷</span> Mes tâches</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><span class="privacy-dot"></span><div><strong>Ton espace</strong><small>Données enregistrées sur cet appareil</small></div></div>
+        <div class="side-footer">ONIXAR <span>·</span> VERSION 1.0</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark"><span></span><span></span><span></span></span> onixar</div>
+        <div class="breadcrumb">ESPACE PERSONNEL <span>/</span> <b id="breadcrumb-current">VUE D'ENSEMBLE</b></div>
+        <div class="top-actions">
+          <button class="icon-button" id="export-button" title="Exporter mes données" aria-label="Exporter mes données">⇩</button>
+          <button class="icon-button" id="import-button" title="Importer une sauvegarde" aria-label="Importer une sauvegarde">⇧</button>
+          <input type="file" id="import-file" accept="application/json,.json" hidden>
+          <div class="avatar">O</div>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="welcome-row">
+          <div><div class="eyebrow" id="today-long">TON ESPACE, TON RYTHME</div><h1>Bonjour<span class="accent">.</span></h1><p class="subtitle">Chaque petite action compte. Avance à ton rythme.</p></div>
+          <div class="date-pill"><span class="date-icon">◷</span><span id="today-short"></span></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Progression du jour</span><span class="stat-symbol">◒</span></div><div class="stat-value"><strong id="today-percent">0%</strong><span id="today-count">0 / 0 tâche</span></div><div class="progress-track"><div class="progress-fill" id="today-progress"></div></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Jours actifs</span><span class="stat-symbol">✳</span></div><div class="stat-value"><strong id="active-days">0</strong><span>jours avec au moins une tâche terminée</span></div><div class="stat-foot" id="active-days-note">Ton parcours commence ici.</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Série actuelle</span><span class="stat-symbol">↗</span></div><div class="stat-value"><strong id="streak-count">0 <small>jours</small></strong><span>jours consécutifs actifs</span></div><div class="stat-foot">Un pas après l'autre.</div></article>
+        </div>
+
+        <div class="content-grid">
+          <section class="panel today-panel">
+            <div class="panel-heading"><div><div class="eyebrow">AUJOURD'HUI</div><h2>Ta journée</h2></div><button class="text-button" data-go="tasks">Gérer les tâches <span>↗</span></button></div>
+            <div id="today-task-list" class="task-list"></div>
+            <div id="today-empty" class="empty-state"><div class="empty-orbit">＋</div><strong>Rien de prévu pour aujourd'hui</strong><p>Ajoute tes premières tâches pour construire ta routine.</p><button class="primary-button" data-go="tasks">Créer une tâche</button></div>
+            <div class="day-complete" id="day-complete" hidden><span>✦</span> Toutes les tâches du jour sont terminées. Bien joué !</div>
+          </section>
+
+          <section class="panel focus-panel">
+            <div class="panel-heading"><div><div class="eyebrow">SUR LE LONG TERME</div><h2>Ton année</h2></div><button class="text-button" data-go="history">Voir tout <span>↗</span></button></div>
+            <div class="mini-calendar-head"><span id="mini-year"></span><span class="legend"><i></i> Activité</span></div>
+            <div class="mini-weekdays"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+            <div class="mini-calendar" id="mini-calendar"></div>
+            <div class="calendar-foot"><span id="year-completed">0 jour actif</span><span class="muted">Chaque carré = 1 jour</span></div>
+          </section>
+        </div>
+        <footer class="page-footer">ONIXAR <span>—</span> Construis ton rythme, un jour à la fois.</footer>
+      </section>
+
+      <section class="view" id="view-history">
+        <div class="page-heading"><div><div class="eyebrow">TON PARCOURS</div><h1>Historique<span class="accent">.</span></h1><p class="subtitle">Chaque journée laisse une trace. Rien ne se perd.</p></div><div class="year-switch"><button id="prev-year" aria-label="Année précédente">‹</button><strong id="history-year"></strong><button id="next-year" aria-label="Année suivante">›</button></div></div>
+        <section class="panel history-panel">
+          <div class="history-summary"><div><span class="eyebrow">JOURS ACTIFS</span><strong id="history-active">0</strong></div><div><span class="eyebrow">TÂCHES TERMINÉES</span><strong id="history-done">0</strong></div><div><span class="eyebrow">MEILLEURE SÉRIE</span><strong id="history-best">0 j</strong></div></div>
+          <div class="heatmap-scroll"><div class="heatmap-months" id="heatmap-months"></div><div class="heatmap-layout"><div class="heatmap-weekdays"><span>Lun</span><span>Mer</span><span>Ven</span></div><div class="heatmap" id="heatmap"></div></div></div>
+          <div class="heatmap-legend"><span>Moins</span><i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>Plus</span></div>
+          <div class="selected-day" id="selected-day"><div><strong id="selected-date">Sélectionne un jour</strong><span id="selected-detail">Choisis un carré pour consulter ta journée.</span></div></div>
+        </section>
+        <footer class="page-footer">Ton historique est conservé sur cet appareil, sans limite d'années définie.</footer>
+      </section>
+
+      <section class="view" id="view-tasks">
+        <div class="page-heading"><div><div class="eyebrow">TON ORGANISATION</div><h1>Mes tâches<span class="accent">.</span></h1><p class="subtitle">Crée des habitudes adaptées à tes journées.</p></div><button class="primary-button add-task-main" id="new-task-button"><span>＋</span> Nouvelle tâche</button></div>
+        <section class="panel task-manager">
+          <div class="manager-head"><div><h2>Ta routine</h2><p>Les tâches apparaissent automatiquement les jours sélectionnés.</p></div><span class="task-total" id="task-total">0 tâche</span></div>
+          <div id="managed-task-list" class="managed-task-list"></div>
+          <div class="manager-empty" id="manager-empty"><div class="empty-orbit">＋</div><strong>Ta liste est encore vide</strong><p>Ajoute une tâche et choisis les jours où tu souhaites la réaliser.</p><button class="primary-button" id="empty-new-task">Créer ma première tâche</button></div>
+        </section>
+        <footer class="page-footer">Tu peux modifier ta routine à tout moment. Les validations déjà enregistrées restent dans ton historique.</footer>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="task-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header"><div><div class="eyebrow">PERSONNALISATION</div><h2 id="modal-title">Nouvelle tâche</h2></div><button class="icon-button close-modal" id="close-modal" aria-label="Fermer">×</button></div>
+      <form id="task-form">
+        <label class="field-label" for="task-name">Nom de la tâche</label><input id="task-name" class="text-input" maxlength="70" placeholder="Ex. Lire pendant 20 minutes" required>
+        <label class="field-label">Répétition</label><div class="weekday-picker" id="weekday-picker">
+          <label><input type="checkbox" value="1" checked><span>L</span></label><label><input type="checkbox" value="2" checked><span>M</span></label><label><input type="checkbox" value="3" checked><span>M</span></label><label><input type="checkbox" value="4" checked><span>J</span></label><label><input type="checkbox" value="5" checked><span>V</span></label><label><input type="checkbox" value="6"><span>S</span></label><label><input type="checkbox" value="0"><span>D</span></label>
+        </div>
+        <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-task">Annuler</button><button type="submit" class="primary-button" id="save-task">Enregistrer</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
