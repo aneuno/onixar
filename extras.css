@@ -111,3 +111,6 @@ h1{letter-spacing:-1.8px}
   .mobile-brand{color:#f5f4ee}
   .stat-card,.panel{border-radius:12px}
 }
+
+.history-category{display:flex;align-items:center;gap:12px;margin:0 0 20px}.history-category label{font-size:10px;font-weight:800;letter-spacing:1.2px;color:var(--muted)}.history-category select{min-width:190px;max-width:100%;padding:10px 34px 10px 12px;border:1px solid #34394a;border-radius:9px;background:#171a25;color:var(--text);font:600 12px "DM Sans",sans-serif;outline:none}.history-category select:focus{border-color:#9275e7}
+@media(max-width:520px){.history-category{align-items:flex-start;flex-direction:column;gap:7px}.history-category select{width:100%}}
