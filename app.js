@@ -14,7 +14,6 @@
   let data = loadData();
   let selectedDate = todayISO();
   let historyYear = new Date().getFullYear();
-  let editingId = null;
   let toastTimer = null;
   let timerMode = "focus", timerMinutes = 25, timerRemaining = 1500, timerEndsAt = null, timerInterval = null;
   let focusStats = loadFocusStats();
@@ -228,10 +227,7 @@
       const name=document.createElement("strong");name.textContent=task.name;
       const days=document.createElement("span");days.textContent=task.days.length===7?"Tous les jours":task.days.length===0?"Aucun jour sélectionné":task.days.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>({0:"Dim",1:"Lun",2:"Mar",3:"Mer",4:"Jeu",5:"Ven",6:"Sam"})[d]).join(" · ");
       info.append(name,days);
-      const actions=document.createElement("div");actions.className="task-actions";
-      const edit=document.createElement("button");edit.className="small-action";edit.textContent="Modifier";edit.addEventListener("click",()=>openTaskModal(task));
-      const del=document.createElement("button");del.className="small-action delete";del.textContent="Supprimer";del.addEventListener("click",()=>deleteTask(task.id));
-      actions.append(edit,del);row.append(color,info,actions);list.append(row);
+      row.append(color,info);list.append(row);
     });
   }
 
@@ -242,35 +238,6 @@
     if(!data.done[iso].length) delete data.done[iso];
     save();renderOverview();
     if($("view-history").classList.contains("active"))renderHistory();
-  }
-
-  function openTaskModal(task=null) {
-    editingId=task?task.id:null;
-    $("modal-title").textContent=task?"Modifier la tâche":"Nouvelle tâche";
-    $("task-name").value=task?task.name:"";
-    document.querySelectorAll("#weekday-picker input").forEach(input=>input.checked=task?task.days.includes(Number(input.value)):[1,2,3,4,5].includes(Number(input.value)));
-    $("task-modal").hidden=false;
-    setTimeout(()=>$("task-name").focus(),50);
-  }
-
-  function closeTaskModal() {$("task-modal").hidden=true;editingId=null;$("task-form").reset();}
-  function saveTask(event) {
-    event.preventDefault();
-    const name=$("task-name").value.trim();
-    const days=Array.from(document.querySelectorAll("#weekday-picker input:checked")).map(input=>Number(input.value));
-    if(!name){$("task-name").focus();return;}
-    if(!days.length){showToast("Choisis au moins un jour.");return;}
-    const wasEditing = Boolean(editingId);
-    if(wasEditing){const task=data.tasks.find(t=>t.id===editingId);if(task){task.name=name;task.days=days;}}
-    else data.tasks.push({id:uid(),name,days,createdAt:todayISO()});
-    save();closeTaskModal();renderManagedTasks();renderOverview();showToast(wasEditing?"Tâche mise à jour.":"Tâche ajoutée à ta routine.");
-  }
-
-  function deleteTask(id) {
-    const task=data.tasks.find(t=>t.id===id);
-    if(!task||!window.confirm("Supprimer « "+task.name+" » de ta routine ? Les validations passées seront conservées dans l'historique."))return;
-    data.tasks=data.tasks.filter(t=>t.id!==id);
-    save();renderManagedTasks();renderOverview();showToast("Tâche supprimée de ta routine.");
   }
 
   function exportData() {
@@ -300,20 +267,13 @@
 
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
-  $("new-task-button").addEventListener("click",()=>openTaskModal());
   document.querySelectorAll(".timer-mode").forEach(button => button.addEventListener("click", () => resetTimer(Number(button.dataset.minutes), button.dataset.mode)));
   $("timer-start").addEventListener("click", startTimer);
   $("timer-reset").addEventListener("click", () => resetTimer());
-  $("empty-new-task").addEventListener("click",()=>openTaskModal());
-  $("close-modal").addEventListener("click",closeTaskModal);
-  $("cancel-task").addEventListener("click",closeTaskModal);
-  $("task-modal").addEventListener("click",event=>{if(event.target===$("task-modal"))closeTaskModal();});
-  $("task-form").addEventListener("submit",saveTask);
   $("prev-year").addEventListener("click",()=>{historyYear--;selectedDate=historyYear===new Date().getFullYear()?todayISO():historyYear+"-12-31";renderHistory();});
   $("next-year").addEventListener("click",()=>{if(historyYear<new Date().getFullYear()){historyYear++;selectedDate=todayISO();renderHistory();}});
   $("export-button").addEventListener("click",exportData);
   $("import-button").addEventListener("click",()=>$("import-file").click());
   $("import-file").addEventListener("change",event=>importData(event.target.files[0]));
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("task-modal").hidden)closeTaskModal();});
   renderAll();
 })();
