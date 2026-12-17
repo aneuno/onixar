@@ -28,8 +28,6 @@
   const COMPOSITION_DURATION_MS = 10800000;
   let compositionSessions = loadCompositionSessions();
   let compositionInterval = null;
-  const supabase = window.supabase.createClient(window.ONIXAR_SUPABASE_URL, window.ONIXAR_SUPABASE_KEY);
-  let currentUser = null, cloudReady = false, loadedUserId = null, authLoadToken = 0, remoteSaveTimer = null, authMode = "login";
 
   function loadData() {
     try {
@@ -50,20 +48,8 @@
     } catch (error) { console.error("Impossible de lire la sauvegarde Onixar", error); return defaultData(); }
   }
 
-  function cloudPayload() { return {version:1,tasks:data.tasks,done:data.done,createdAt:data.createdAt,focusStats,compositionSessions}; }
-
-  function queueCloudSave() {
-    if (!cloudReady || !currentUser) return;
-    clearTimeout(remoteSaveTimer);
-    remoteSaveTimer = setTimeout(async () => {
-      const snapshot = cloudPayload();
-      const {error} = await supabase.from("user_data").upsert({user_id:currentUser.id,data:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-      if (error) { console.error("Synchronisation Onixar impossible",error); showToast("Synchronisation impossible. Vérifie ta connexion."); }
-    },450);
-  }
-
   function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); queueCloudSave(); }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
     catch (error) { showToast("Sauvegarde impossible : espace de stockage indisponible."); console.error(error); }
   }
 
@@ -111,13 +97,12 @@
   function loadFocusStats() {
     try { return JSON.parse(localStorage.getItem("onixar.focus.v1")) || {}; } catch (_) { return {}; }
   }
-  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); queueCloudSave(); }
+  function saveFocusStats() { localStorage.setItem("onixar.focus.v1", JSON.stringify(focusStats)); }
   function loadCompositionSessions() {
     try { return JSON.parse(localStorage.getItem("onixar.composition.v1")) || {}; } catch (_) { return {}; }
   }
   function saveCompositionSessions() {
     localStorage.setItem("onixar.composition.v1", JSON.stringify(compositionSessions));
-    queueCloudSave();
   }
   function compositionSession(iso=todayISO()) {
     if (!compositionSessions[iso]) compositionSessions[iso] = {remainingMs:COMPOSITION_DURATION_MS,endsAt:null,completed:false};
@@ -347,7 +332,8 @@
   }
 
   function exportData() {
-    const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    const backup={version:1,tasks:data.tasks,done:data.done,createdAt:data.createdAt,focusStats,compositionSessions};
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
     const url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download="onixar-sauvegarde-"+todayISO()+".json";a.click();URL.revokeObjectURL(url);
     showToast("Sauvegarde exportée.");
@@ -362,7 +348,9 @@
         if(!imported||!Array.isArray(imported.tasks)||!imported.done||typeof imported.done!=="object")throw new Error("Format invalide");
         if(!window.confirm("Importer cette sauvegarde remplacera les données Onixar de cet appareil. Continuer ?"))return;
         data={version:1,tasks:imported.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&Array.isArray(t.days)),done:imported.done,createdAt:imported.createdAt||new Date().toISOString()};
-        save();renderAll();showToast("Sauvegarde importée.");
+        focusStats=imported.focusStats&&typeof imported.focusStats==="object"?imported.focusStats:{};
+        compositionSessions=imported.compositionSessions&&typeof imported.compositionSessions==="object"?imported.compositionSessions:{};
+        save();localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));saveCompositionSessions();renderAll();restoreCompositionTimer();showToast("Sauvegarde importée.");
       }catch(error){showToast("Fichier de sauvegarde invalide.");}
       $("import-file").value="";
     };
@@ -370,69 +358,6 @@
   }
 
   function renderAll(){renderHeader();renderOverview();renderManagedTasks();if($("view-history").classList.contains("active"))renderHistory();if($("view-focus").classList.contains("active"))renderFocus();}
-
-  function setAuthMessage(message, isError=false) {
-    const el=$("auth-message"); el.textContent=message; el.classList.toggle("error",isError);
-  }
-
-  async function enterApp(user) {
-    if (loadedUserId===user.id && cloudReady) return;
-    const token=++authLoadToken; currentUser=user; cloudReady=false;
-    $("github-login").disabled=true; $("github-login").textContent="Chargement de tes données…"; setAuthMessage("Récupération de tes données…");
-    const {data:record,error}=await supabase.from("user_data").select("data").eq("user_id",user.id).maybeSingle();
-    if(token!==authLoadToken) return;
-    if(error) throw error;
-    if(record && record.data && Array.isArray(record.data.tasks) && record.data.done && typeof record.data.done==="object") {
-      const remote=record.data;
-      data={version:1,tasks:remote.tasks.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&Array.isArray(t.days)),done:remote.done,createdAt:remote.createdAt||new Date().toISOString()};
-      dailyTasks.forEach(task=>{if(!data.tasks.some(existing=>existing.id===task.id))data.tasks.push({...task});});
-      focusStats=remote.focusStats&&typeof remote.focusStats==="object"?remote.focusStats:{};
-      compositionSessions=remote.compositionSessions&&typeof remote.compositionSessions==="object"?remote.compositionSessions:compositionSessions;
-    } else {
-      const legacyExists=!!localStorage.getItem("onixar.data.v1") && !localStorage.getItem("onixar.cloud.migrated.v1");
-      if(!legacyExists) { data=defaultData(); focusStats={}; }
-      const payload=cloudPayload();
-      const {error:writeError}=await supabase.from("user_data").upsert({user_id:user.id,data:payload,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-      if(token!==authLoadToken) return;
-      if(writeError) throw writeError;
-    }
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
-    localStorage.setItem("onixar.focus.v1",JSON.stringify(focusStats));
-    localStorage.setItem("onixar.composition.v1",JSON.stringify(compositionSessions));
-    localStorage.setItem("onixar.cloud.migrated.v1","1");
-    loadedUserId=user.id; cloudReady=true;
-    $("auth-gate").hidden=true; $("account-button").textContent=(user.email||user.user_metadata?.user_name||"O").slice(0,1).toUpperCase();
-    $("account-button").title="Déconnexion · "+(user.email||user.user_metadata?.user_name||"GitHub");
-    $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub";
-    renderAll();
-    restoreCompositionTimer();
-  }
-
-  async function initializeAuth() {
-    $("auth-gate").hidden=false;
-    supabase.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT") { authLoadToken++; currentUser=null;cloudReady=false;loadedUserId=null;$("auth-gate").hidden=false;$("account-button").textContent="O"; }
-      else if(session?.user) setTimeout(()=>enterApp(session.user).catch(error=>{console.error(error);setAuthMessage("Impossible de charger tes données : "+(error.message||"erreur réseau"),true);$("github-login").disabled=false;}),0);
-    });
-    const {data:{session},error}=await supabase.auth.getSession();
-    if(error) throw error;
-    if(session?.user) await enterApp(session.user);
-  }
-
-  $("github-login").addEventListener("click",async()=>{
-    $("github-login").disabled=true; $("github-login").textContent="Redirection vers GitHub…"; setAuthMessage("");
-    const {error}=await supabase.auth.signInWithOAuth({
-      provider:"github",
-      options:{redirectTo:"https://aneuno.github.io/onixar/",scopes:"read:user user:email"}
-    });
-    if(error) { setAuthMessage(error.message||"Connexion GitHub impossible.",true); $("github-login").disabled=false; $("github-login").textContent="Continuer avec GitHub"; }
-  });
-
-  $("account-button").addEventListener("click",async()=>{
-    if(!currentUser)return;
-    if(remoteSaveTimer) { clearTimeout(remoteSaveTimer); remoteSaveTimer=null; const {error}=await supabase.from("user_data").upsert({user_id:currentUser.id,data:cloudPayload(),updated_at:new Date().toISOString()},{onConflict:"user_id"}); if(error) showToast("La dernière sauvegarde n’a pas pu être synchronisée."); }
-    await supabase.auth.signOut();
-  });
 
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
@@ -446,5 +371,5 @@
   $("import-button").addEventListener("click",()=>$("import-file").click());
   $("import-file").addEventListener("change",event=>importData(event.target.files[0]));
   renderAll();
-  initializeAuth().catch(error=>{console.error("Initialisation Supabase impossible",error);setAuthMessage("Connexion au service impossible : "+(error.message||"erreur réseau"),true);});
+  restoreCompositionTimer();
 })();
