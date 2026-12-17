@@ -11,7 +11,12 @@
   const dateLabel = (iso, opts={weekday:"long",day:"numeric",month:"long",year:"numeric"}) => new Intl.DateTimeFormat("fr-FR",opts).format(parseISO(iso));
   const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const dailyRunningTask = {id:"onixar-daily-running",name:"Courir",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"};
-  const defaultData = () => ({version:1,tasks:[{...dailyRunningTask}],done:{},createdAt:new Date().toISOString()});
+  const dailyTasks = [
+    dailyRunningTask,
+    {id:"onixar-daily-sport",name:"Sport en général",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"},
+    {id:"onixar-daily-bible",name:"Lire la Bible",days:[0,1,2,3,4,5,6],createdAt:"2026-12-17"}
+  ];
+  const defaultData = () => ({version:1,tasks:dailyTasks.map(task=>({...task})),done:{},createdAt:new Date().toISOString()});
   let data = loadData();
   let selectedDate = todayISO();
   let historyYear = new Date().getFullYear();
@@ -26,10 +31,14 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.tasks) || !parsed.done || typeof parsed.done !== "object") return defaultData();
       parsed.tasks = parsed.tasks.filter(t => t && typeof t.id === "string" && typeof t.name === "string" && Array.isArray(t.days));
-      if (!parsed.tasks.some(task => task.id === dailyRunningTask.id)) {
-        parsed.tasks.push({...dailyRunningTask});
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-      }
+      let addedDailyTasks = false;
+      dailyTasks.forEach(task => {
+        if (!parsed.tasks.some(existing => existing.id === task.id)) {
+          parsed.tasks.push({...task});
+          addedDailyTasks = true;
+        }
+      });
+      if (addedDailyTasks) localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       return parsed;
     } catch (error) { console.error("Impossible de lire la sauvegarde Onixar", error); return defaultData(); }
   }
