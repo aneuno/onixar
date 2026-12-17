@@ -216,9 +216,10 @@
     const days=Array.from(document.querySelectorAll("#weekday-picker input:checked")).map(input=>Number(input.value));
     if(!name){$("task-name").focus();return;}
     if(!days.length){showToast("Choisis au moins un jour.");return;}
-    if(editingId){const task=data.tasks.find(t=>t.id===editingId);if(task){task.name=name;task.days=days;}}
+    const wasEditing = Boolean(editingId);
+    if(wasEditing){const task=data.tasks.find(t=>t.id===editingId);if(task){task.name=name;task.days=days;}}
     else data.tasks.push({id:uid(),name,days,createdAt:todayISO()});
-    save();closeTaskModal();renderManagedTasks();renderOverview();showToast(editingId?"Tâche mise à jour.":"Tâche ajoutée à ta routine.");
+    save();closeTaskModal();renderManagedTasks();renderOverview();showToast(wasEditing?"Tâche mise à jour.":"Tâche ajoutée à ta routine.");
   }
 
   function deleteTask(id) {
