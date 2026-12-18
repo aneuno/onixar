@@ -27,9 +27,9 @@
   localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   let activeView = "overview";
   let calendarYear = new Date().getFullYear();
-  let historyYear = new Date().getFullYear();
-  let selectedCategory = null;
-  let selectedTaskId = "";
+  let selectedCalendarCategory = "";
+  let selectedCalendarTask = "";
+  let selectedCalendarDate = localDate();
   let syncReady = false, syncTimer = null, isSyncing = false;
   let timerMode = "focus", timerSeconds = 25*60, timerRemaining = 25*60, timerRunning = false, timerInterval = null, timerEndAt = null;
   const timerDurations = {focus:25*60,short:5*60,long:15*60};
@@ -62,7 +62,6 @@
     document.querySelectorAll(".view").forEach(el=>el.classList.toggle("active",el.id==="view-"+view));
     document.querySelectorAll(".nav-link").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
     if(view==="calendar")renderCalendar();
-    if(view==="history")renderHistory();
     window.scrollTo({top:0,behavior:"smooth"});
   }
   function isScheduled(task,date){
@@ -107,7 +106,7 @@
   }
   function renderTasks(){
     $("allTaskCount").textContent=data.tasks.length+" tâche"+(data.tasks.length>1?"s":"");
-    const sorted=[...data.tasks].sort((a,b)=>a.category.localeCompare(b.category,"fr")||a.name.localeCompare(b.name,"fr"));
+    const sorted=[...data.tasks].sort((a,b)=>String(a.category||"").localeCompare(String(b.category||""),"fr")||String(a.name||"").localeCompare(String(b.name||""),"fr"));
     $("allTasks").innerHTML=sorted.length?sorted.map(t=>renderTaskRow(t,localDate(),true)).join(""):'<div class="empty-state">Aucune tâche. Crée ta première tâche.</div>';
   }
   function renderAll(){
@@ -115,14 +114,13 @@
     $("todayLabel").textContent=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long"}).format(new Date());
     $("greetingDate").textContent=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date()).toUpperCase();
     if(activeView==="calendar")renderCalendar();
-    if(activeView==="history")renderHistory();
   }
   function openTaskDialog(task=null){
     $("taskForm").reset();$("taskId").value=task?.id||"";
     $("taskDialogTitle").textContent=task?"Modifier la tâche":"Nouvelle tâche";
     $("taskName").value=task?.name||"";
     $("taskCategory").value=task?.category||"";
-    document.querySelectorAll("#weekdayPicker input").forEach(input=>input.checked=task?task.days.includes(Number(input.value)):false);
+    document.querySelectorAll("#weekdayPicker input").forEach(input=>input.checked=task?(Array.isArray(task.days)&&task.days.includes(Number(input.value))):false);
     $("taskDialog").showModal();$("taskName").focus();
   }
   function saveTask(event){
@@ -141,69 +139,57 @@
     Object.keys(data.done).forEach(date=>{data.done[date]=data.done[date].filter(taskId=>taskId!==id);if(!data.done[date].length)delete data.done[date];});
     save();renderAll();toast("Tâche supprimée.");
   }
+  function calendarTasks(){
+    return data.tasks.filter(task=>
+      (!selectedCalendarCategory||String(task.category||"")===selectedCalendarCategory) &&
+      (!selectedCalendarTask||task.id===selectedCalendarTask)
+    );
+  }
+  function renderCalendarFilters(){
+    const categories=[...new Set(data.tasks.map(task=>String(task.category||"Sans catégorie")))].sort((a,b)=>a.localeCompare(b,"fr"));
+    if(selectedCalendarCategory&&!categories.includes(selectedCalendarCategory))selectedCalendarCategory="";
+    const categorySelect=$("calendarCategory"),taskSelect=$("calendarTask");
+    categorySelect.innerHTML='<option value="">Toutes les catégories</option>'+categories.map(category=>'<option value="'+escapeHtml(category)+'">'+escapeHtml(category)+'</option>').join("");
+    categorySelect.value=selectedCalendarCategory;
+    const tasks=calendarTasks().slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"fr"));
+    if(selectedCalendarTask&&!tasks.some(task=>task.id===selectedCalendarTask))selectedCalendarTask="";
+    taskSelect.innerHTML='<option value="">Toutes les tâches</option>'+tasks.map(task=>'<option value="'+escapeHtml(task.id)+'">'+escapeHtml(task.name||"Tâche sans nom")+'</option>').join("");
+    taskSelect.value=selectedCalendarTask;
+  }
+  function renderCalendarDay(){
+    const date=selectedCalendarDate;
+    const parsed=new Date(date+"T12:00:00");
+    $("calendarDayTitle").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(parsed);
+    const tasks=calendarTasks().filter(task=>isScheduled(task,date));
+    $("calendarDayTasks").innerHTML=tasks.length?tasks.map(task=>{
+      const done=isDone(task.id,date);
+      return '<div class="calendar-task-row '+(done?'completed':'')+'"><input class="task-check" type="checkbox" data-task-check="'+escapeHtml(task.id)+'" data-date="'+date+'" '+(done?'checked':'')+' aria-label="Valider '+escapeHtml(task.name||"tâche")+'"><div class="task-main"><div class="task-name">'+escapeHtml(task.name||"Tâche sans nom")+'</div><span class="category-chip">'+escapeHtml(task.category||"Sans catégorie")+'</span></div></div>';
+    }).join(""):'<div class="empty-state">Aucune tâche prévue pour cette date avec les filtres sélectionnés.</div>';
+  }
   function renderCalendar(){
+    renderCalendarFilters();
     $("calendarYear").textContent=calendarYear;
     const start=new Date(calendarYear,0,1),end=new Date(calendarYear+1,0,1);
     const offset=start.getDay(),days=Math.round((end-start)/86400000);
     const weeks=Math.ceil((offset+days)/7),wrap=$("yearCalendar");wrap.innerHTML="";
+    const visibleTasks=calendarTasks();
     for(let w=0;w<weeks;w++){
       const week=document.createElement("div");week.className="calendar-week";
       for(let d=0;d<7;d++){
-        const index=w*7+d-offset,cell=document.createElement("span");cell.className="day-cell";
+        const index=w*7+d-offset,cell=document.createElement("button");cell.type="button";cell.className="day-cell";
         if(index>=0&&index<days){
-          const date=new Date(calendarYear,0,index+1),key=localDate(date),scheduled=tasksForDate(key),done=scheduled.filter(t=>isDone(t.id,key)).length;
-          const level=done===0?0:done===scheduled.length?3:done/scheduled.length>=.5?2:1;
+          const date=new Date(calendarYear,0,index+1),key=localDate(date),scheduled=tasksForDate(key).filter(task=>visibleTasks.some(t=>t.id===task.id)),done=scheduled.filter(t=>isDone(t.id,key)).length;
+          const level=scheduled.length===0?0:done===0?0:done===scheduled.length?3:done/scheduled.length>=.5?2:1;
           cell.classList.add("level-"+level);cell.dataset.date=key;
-          cell.title=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(date)+": "+done+"/"+scheduled.length+" tâche(s)";
+          if(key===selectedCalendarDate)cell.classList.add("selected");
+          cell.title=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(date)+": "+done+"/"+scheduled.length+" tâche(s) validée(s)";
+          cell.setAttribute("aria-label",cell.title);
         }else cell.style.visibility="hidden";
         week.appendChild(cell);
       }
       wrap.appendChild(week);
     }
-  }
-  function yearEntries(year){
-    const entries=[];
-    Object.entries(data.done).forEach(([date,ids])=>{if(date.startsWith(String(year)))ids.forEach(id=>entries.push({date,id}));});
-    return entries;
-  }
-  function renderHistory(){
-    $("historyYear").textContent=historyYear;
-    const entries=yearEntries(historyYear),categories=[...new Set(data.tasks.map(t=>t.category))].sort((a,b)=>a.localeCompare(b,"fr"));
-    $("categoryHistory").innerHTML=categories.length?categories.map(category=>{
-      const ids=new Set(data.tasks.filter(t=>t.category===category).map(t=>t.id));
-      const count=entries.filter(e=>ids.has(e.id)).length;
-      const possible=data.tasks.filter(t=>t.category===category).reduce((sum,t)=>sum+countScheduledDays(t,historyYear),0);
-      const pct=possible?Math.min(100,Math.round(count/possible*100)):0;
-      return `<button class="history-category" data-category="${escapeHtml(category)}"><div class="history-category-top"><strong>${escapeHtml(category)}</strong><span>${count} validation(s) · ${pct}%</span></div><div class="history-bar"><span style="width:${pct}%"></span></div></button>`;
-    }).join(""):'<div class="empty-state">Ajoute des tâches pour commencer ton historique.</div>';
-    if(!selectedCategory||!categories.includes(selectedCategory))selectedCategory=categories[0]||null;
-    renderTaskHistory();
-  }
-  function countScheduledDays(task,year){
-    let count=0;const date=new Date(year,0,1),end=new Date(year+1,0,1);
-    while(date<end){if(isScheduled(task,date))count++;date.setDate(date.getDate()+1);}return count;
-  }
-  function renderTaskHistory(){
-    const tasks=data.tasks.filter(task=>!selectedCategory||task.category===selectedCategory);
-    if(selectedTaskId&&!tasks.some(task=>task.id===selectedTaskId))selectedTaskId="";
-    $("historyTaskSelect").innerHTML='<option value="">Toutes les activités</option>'+tasks
-      .slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"))
-      .map(task=>'<option value="'+escapeHtml(task.id)+'">'+escapeHtml(task.name)+'</option>').join("");
-    $("historyTaskSelect").value=selectedTaskId;
-    $("historyDetailTitle").textContent=selectedTaskId
-      ? "Historique · "+(data.tasks.find(task=>task.id===selectedTaskId)?.name||"Activité")
-      : selectedCategory?"Détail · "+selectedCategory:"Historique des activités";
-    const visibleTasks=selectedTaskId?tasks.filter(task=>task.id===selectedTaskId):tasks;
-    const entries=yearEntries(historyYear);
-    $("taskHistory").innerHTML=visibleTasks.length?visibleTasks.map(task=>{
-      const dates=entries.filter(entry=>entry.id===task.id).map(entry=>entry.date).sort();
-      const scheduled=countScheduledDays(task,historyYear);
-      const pct=scheduled?Math.round(dates.length/scheduled*100):0;
-      const dateList=dates.length?dates.slice().reverse().map(date=>
-        '<span class="history-date">'+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(date+"T12:00:00"))+'</span>'
-      ).join(""):'<span class="muted small">Aucune validation cette année.</span>';
-      return '<div class="history-category"><div class="history-category-top"><strong>'+escapeHtml(task.name)+'</strong><span>'+dates.length+' / '+scheduled+' · '+pct+'%</span></div><div class="history-bar"><span style="width:'+Math.min(100,pct)+'%"></span></div><div class="history-dates">'+dateList+'</div></div>';
-    }).join(""):'<div class="empty-state">Aucune activité dans cette sélection.</div>';
+    renderCalendarDay();
   }
 
   function updateTimerDisplay(){
@@ -313,7 +299,6 @@
     const check=event.target.closest("[data-task-check]");if(check)setDone(check.dataset.taskCheck,check.checked,check.dataset.date);
     const edit=event.target.closest("[data-edit-task]");if(edit)openTaskDialog(data.tasks.find(t=>t.id===edit.dataset.editTask));
     const del=event.target.closest("[data-delete-task]");if(del)deleteTask(del.dataset.deleteTask);
-    const category=event.target.closest("[data-category]");if(category){selectedCategory=category.dataset.category;selectedTaskId="";renderTaskHistory();}
     const mode=event.target.closest("[data-mode]");if(mode)setTimerMode(mode.dataset.mode);
     if(event.target.closest("[data-close-dialog]"))event.target.closest("dialog").close();
   });
@@ -322,9 +307,9 @@
   $("timerReset").addEventListener("click",()=>{stopTimer();timerRemaining=timerDurations[timerMode];updateTimerDisplay();});
   $("prevYear").addEventListener("click",()=>{calendarYear--;renderCalendar();});
   $("nextYear").addEventListener("click",()=>{calendarYear++;renderCalendar();});
-  $("historyTaskSelect").addEventListener("change",event=>{selectedTaskId=event.target.value;renderTaskHistory();});
-  $("historyPrevYear").addEventListener("click",()=>{historyYear--;renderHistory();});
-  $("historyNextYear").addEventListener("click",()=>{historyYear++;renderHistory();});
+  $("calendarCategory").addEventListener("change",event=>{selectedCalendarCategory=event.target.value;selectedCalendarTask="";renderCalendar();});
+  $("calendarTask").addEventListener("change",event=>{selectedCalendarTask=event.target.value;renderCalendar();});
+  $("yearCalendar").addEventListener("click",event=>{const cell=event.target.closest("[data-date]");if(!cell)return;selectedCalendarDate=cell.dataset.date;renderCalendar();});
   $("syncButton").addEventListener("click",()=>{$("syncKeyInput").value=localStorage.getItem(SYNC_KEY)||"";$("syncMessage").textContent="";$("syncDialog").showModal();});
   $("connectSync").addEventListener("click",async()=>{
     const key=$("syncKeyInput").value.trim();if(!key){$("syncMessage").textContent="Colle une clé de synchronisation.";return;}
