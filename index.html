@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111116">
+  <meta name="description" content="Onixar — organise tes habitudes et suis ta progression.">
+  <title>Onixar</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Onixar, accueil"><span class="brand-mark">O</span><span>onixar</span></a>
+      <div class="side-label">ESPACE PERSONNEL</div>
+      <nav class="navigation" aria-label="Navigation principale">
+        <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span>Vue d’ensemble</button>
+        <button class="nav-link" data-view="tasks"><span class="nav-icon">✓</span>Tâches</button>
+        <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendrier</button>
+        <button class="nav-link" data-view="history"><span class="nav-icon">◷</span>Historique</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sync-state"><span class="status-dot" id="syncDot"></span><span id="syncStatus">Enregistré sur cet appareil</span></div>
+        <button class="side-action" id="syncButton">☁ Synchronisation</button>
+        <button class="side-action" id="backupButton">⇅ Importer / exporter</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">O</span> onixar</div>
+        <div class="topbar-date" id="todayLabel"></div>
+        <div class="topbar-right"><span class="save-indicator" id="saveIndicator">Toutes les modifications sont enregistrées</span></div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading">
+          <div><p class="eyebrow" id="greetingDate"></p><h1>Vue d’ensemble</h1><p class="muted">Avance à ton rythme, une journée à la fois.</p></div>
+          <button class="primary-button" data-open-task>＋ Nouvelle tâche</button>
+        </div>
+        <div class="summary-grid">
+          <article class="summary-card"><span class="summary-label">Tâches du jour</span><strong id="todayCount">0 / 0</strong><span class="summary-note" id="todayCountNote">Aucune tâche prévue</span></article>
+          <article class="summary-card"><span class="summary-label">Progression du jour</span><strong id="todayPercent">0%</strong><div class="progress-track"><span id="todayProgressBar"></span></div></article>
+          <article class="summary-card"><span class="summary-label">Sessions de concentration</span><strong id="focusToday">0</strong><span class="summary-note">Sessions terminées aujourd’hui</span></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel tasks-panel">
+            <div class="panel-heading"><div><h2>À faire aujourd’hui</h2><p class="muted small" id="taskDateCaption"></p></div><button class="text-button" data-view-link="tasks">Voir les tâches →</button></div>
+            <div id="todayTasks" class="today-task-list"></div>
+          </section>
+          <section class="panel timer-panel">
+            <div class="panel-heading"><div><h2>Minuteur Pomodoro</h2><p class="muted small">Concentration et pauses</p></div><span class="timer-tag">25 / 5 / 15</span></div>
+            <div class="timer-mode" id="timerMode">CONCENTRATION</div>
+            <div class="timer-display" id="timerDisplay">25:00</div>
+            <div class="timer-progress"><span id="timerProgress"></span></div>
+            <div class="timer-controls"><button class="primary-button" id="timerStart">Démarrer</button><button class="secondary-button" id="timerReset">Réinitialiser</button></div>
+            <div class="timer-modes"><button class="mode-button active" data-mode="focus">Concentration</button><button class="mode-button" data-mode="short">Pause courte</button><button class="mode-button" data-mode="long">Pause longue</button></div>
+            <p class="muted tiny" id="timerSessions">0 session terminée aujourd’hui</p>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-tasks">
+        <div class="page-heading"><div><p class="eyebrow">ORGANISATION</p><h1>Tâches</h1><p class="muted">Définis ce que tu veux accomplir et les jours concernés.</p></div><button class="primary-button" data-open-task>＋ Nouvelle tâche</button></div>
+        <div class="panel">
+          <div class="panel-heading"><h2>Toutes les tâches</h2><span class="muted small" id="allTaskCount"></span></div>
+          <div id="allTasks" class="all-task-list"></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-calendar">
+        <div class="page-heading"><div><p class="eyebrow">RÉGULARITÉ</p><h1>Calendrier</h1><p class="muted">Visualise tes validations au fil de l’année.</p></div><div class="year-switch"><button class="icon-button" id="prevYear" aria-label="Année précédente">‹</button><strong id="calendarYear"></strong><button class="icon-button" id="nextYear" aria-label="Année suivante">›</button></div></div>
+        <div class="panel calendar-panel"><div class="calendar-legend"><span><i class="legend-box level-0"></i> Aucune</span><span><i class="legend-box level-1"></i> Quelques tâches</span><span><i class="legend-box level-2"></i> La plupart</span><span><i class="legend-box level-3"></i> Toutes</span></div><div id="yearCalendar" class="year-calendar"></div></div>
+      </section>
+
+      <section class="view" id="view-history">
+        <div class="page-heading"><div><p class="eyebrow">RÉTROSPECTIVE</p><h1>Historique</h1><p class="muted">Consulte tes résultats par catégorie et par année.</p></div><div class="year-switch"><button class="icon-button" id="historyPrevYear" aria-label="Année précédente">‹</button><strong id="historyYear"></strong><button class="icon-button" id="historyNextYear" aria-label="Année suivante">›</button></div></div>
+        <div class="panel"><div class="panel-heading"><h2>Progression par catégorie</h2></div><div id="categoryHistory" class="history-list"></div></div>
+        <div class="panel history-detail-panel"><div class="panel-heading"><h2 id="historyDetailTitle">Détail des validations</h2><span class="muted small">Par tâche</span></div><div id="taskHistory" class="history-list"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="taskDialog" class="dialog">
+    <form id="taskForm" class="dialog-card">
+      <div class="dialog-heading"><div><p class="eyebrow">PERSONNALISATION</p><h2 id="taskDialogTitle">Nouvelle tâche</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Fermer">×</button></div>
+      <input type="hidden" id="taskId">
+      <label for="taskName">Nom de la tâche</label><input id="taskName" class="field" maxlength="70" required placeholder="Ex. Lire, courir, composer…">
+      <label for="taskCategory">Catégorie</label><input id="taskCategory" class="field" maxlength="40" required placeholder="Ex. Sport, Lecture, Musique">
+      <label>Jours de répétition</label><div class="weekday-picker" id="weekdayPicker">
+        <label><input type="checkbox" value="1"><span>Lun</span></label><label><input type="checkbox" value="2"><span>Mar</span></label><label><input type="checkbox" value="3"><span>Mer</span></label><label><input type="checkbox" value="4"><span>Jeu</span></label><label><input type="checkbox" value="5"><span>Ven</span></label><label><input type="checkbox" value="6"><span>Sam</span></label><label><input type="checkbox" value="0"><span>Dim</span></label>
+      </div>
+      <div class="dialog-actions"><button type="button" class="secondary-button" data-close-dialog>Annuler</button><button type="submit" class="primary-button">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="syncDialog" class="dialog">
+    <div class="dialog-card">
+      <div class="dialog-heading"><div><p class="eyebrow">DONNÉES PERSONNELLES</p><h2>Synchronisation</h2></div><button class="icon-button" data-close-dialog aria-label="Fermer">×</button></div>
+      <p class="muted">Crée une clé sur ton premier appareil, puis utilise cette même clé sur tes autres appareils. Aucun compte ni mot de passe n’est nécessaire.</p>
+      <label for="syncKeyInput">Clé de synchronisation</label><input id="syncKeyInput" class="field" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
+      <div class="dialog-actions stacked-actions"><button class="primary-button" id="connectSync">Utiliser cette clé</button><button class="secondary-button" id="createSync">Créer une nouvelle clé</button></div>
+      <p class="tiny muted">Ta clé donne accès à toutes tes données. Garde-la privée et conserve-en une copie.</p>
+      <div id="syncMessage" class="inline-message" aria-live="polite"></div>
+    </div>
+  </dialog>
+
+  <dialog id="backupDialog" class="dialog">
+    <div class="dialog-card">
+      <div class="dialog-heading"><div><p class="eyebrow">SAUVEGARDE</p><h2>Importer / exporter</h2></div><button class="icon-button" data-close-dialog aria-label="Fermer">×</button></div>
+      <p class="muted">Exporte une copie de tes données ou restaure une sauvegarde JSON.</p>
+      <button class="primary-button full-button" id="exportData">Télécharger une sauvegarde</button>
+      <label for="importFile" class="file-label">Importer une sauvegarde JSON</label><input id="importFile" type="file" accept="application/json,.json" class="field">
+      <p class="tiny muted">L’importation remplace les données actuellement présentes sur cet appareil.</p>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
