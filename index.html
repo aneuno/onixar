@@ -7,7 +7,7 @@
   <meta name="description" content="Onixar — organise tes habitudes et suis ta progression.">
   <title>Onixar</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <div class="app-shell">
@@ -18,7 +18,7 @@
         <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span>Vue d’ensemble</button>
         <button class="nav-link" data-view="tasks"><span class="nav-icon">✓</span>Tâches</button>
         <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendrier</button>
-        <button class="nav-link" data-view="history"><span class="nav-icon">◷</span>Historique</button>
+        
       </nav>
       <div class="sidebar-bottom">
         <div class="sync-state"><span class="status-dot" id="syncDot"></span><span id="syncStatus">Enregistré sur cet appareil</span></div>
@@ -71,14 +71,10 @@
 
       <section class="view" id="view-calendar">
         <div class="page-heading"><div><p class="eyebrow">RÉGULARITÉ</p><h1>Calendrier</h1><p class="muted">Visualise tes validations au fil de l’année.</p></div><div class="year-switch"><button class="icon-button" id="prevYear" aria-label="Année précédente">‹</button><strong id="calendarYear"></strong><button class="icon-button" id="nextYear" aria-label="Année suivante">›</button></div></div>
-        <div class="panel calendar-panel"><div class="calendar-legend"><span><i class="legend-box level-0"></i> Aucune</span><span><i class="legend-box level-1"></i> Quelques tâches</span><span><i class="legend-box level-2"></i> La plupart</span><span><i class="legend-box level-3"></i> Toutes</span></div><div id="yearCalendar" class="year-calendar"></div></div>
+        <div class="panel calendar-panel"><div class="calendar-filters"><label>Catégorie<select id="calendarCategory" class="history-select"><option value="">Toutes les catégories</option></select></label><label>Tâche<select id="calendarTask" class="history-select"><option value="">Toutes les tâches</option></select></label></div><div class="calendar-legend"><span><i class="legend-box level-0"></i> Aucune validation</span><span><i class="legend-box level-1"></i> Quelques validations</span><span><i class="legend-box level-2"></i> La plupart</span><span><i class="legend-box level-3"></i> Toutes</span></div><div id="yearCalendar" class="year-calendar"></div><div class="calendar-day-detail"><div class="panel-heading"><h2 id="calendarDayTitle">Activités du jour</h2></div><div id="calendarDayTasks" class="today-task-list"></div></div></div>
       </section>
 
-      <section class="view" id="view-history">
-        <div class="page-heading"><div><p class="eyebrow">RÉTROSPECTIVE</p><h1>Historique</h1><p class="muted">Consulte tes résultats par catégorie et par année.</p></div><div class="year-switch"><button class="icon-button" id="historyPrevYear" aria-label="Année précédente">‹</button><strong id="historyYear"></strong><button class="icon-button" id="historyNextYear" aria-label="Année suivante">›</button></div></div>
-        <div class="panel"><div class="panel-heading"><h2>Progression par catégorie</h2></div><div id="categoryHistory" class="history-list"></div></div>
-        <div class="panel history-detail-panel"><div class="panel-heading history-detail-heading"><h2 id="historyDetailTitle">Historique des activités</h2><select id="historyTaskSelect" class="history-select" aria-label="Sélectionner une activité"><option value="">Toutes les activités</option></select></div><div id="taskHistory" class="history-list"></div></div>
-      </section>
+
     </main>
   </div>
 
@@ -116,6 +112,6 @@
     </div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
