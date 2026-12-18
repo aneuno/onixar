@@ -81,7 +81,7 @@
     const done=isDone(task.id,date);
     return `<div class="task-row ${done?"completed":""}">
       <input class="task-check" type="checkbox" data-task-check="${escapeHtml(task.id)}" data-date="${date}" ${done?"checked":""} aria-label="Valider ${escapeHtml(task.name)}">
-      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category)} · ${Array.isArray(task.dates)&&task.dates.includes(date)?"Une seule fois · "+new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(date+"T12:00:00")):task.days.length===7?"Tous les jours":task.days.map(d=>SHORT_DAYS[d]).join(" ")}</div></div>
+      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category)} · ${Array.isArray(task.dates)&&task.dates.length?"Une seule fois · "+new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(task.dates[0]+"T12:00:00")):task.days.length===7?"Tous les jours":task.days.map(d=>SHORT_DAYS[d]).join(" ")}</div></div>
       ${editable?`<div class="task-actions"><button class="mini-action" data-edit-task="${escapeHtml(task.id)}" aria-label="Modifier">Modifier</button><button class="mini-action" data-delete-task="${escapeHtml(task.id)}" aria-label="Supprimer">✕</button></div>`:""}
     </div>`;
   }
