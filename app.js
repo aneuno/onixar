@@ -12,12 +12,19 @@
   const makeId = () => (crypto.randomUUID ? crypto.randomUUID() : "id-"+Date.now()+"-"+Math.random().toString(36).slice(2));
   const defaultData = () => ({
     version:1,
-    tasks:[{id:"music-3h",name:"Musique — 3 heures",category:"Musique",days:[0,1,2,3,5]}],
+    tasks:[{id:"music-3h",name:"Musique — 3 heures",category:"Musique",days:[0,1,2,3,5]},{id:"room-clean-2026-12-19",name:"Ménage complet de la chambre",category:"Maison",days:[],dates:["2026-12-19"]}],
     done:{},
     focusStats:{},
     updatedAt:new Date().toISOString()
   });
   let data = loadData();
+  function ensureOneOffTask(){
+    if(!data.tasks.some(task=>task.id==="room-clean-2026-12-19")){
+      data.tasks.push({id:"room-clean-2026-12-19",name:"Ménage complet de la chambre",category:"Maison",days:[],dates:["2026-12-19"]});
+    }
+  }
+  ensureOneOffTask();
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   let activeView = "overview";
   let calendarYear = new Date().getFullYear();
   let historyYear = new Date().getFullYear();
@@ -59,7 +66,7 @@
   }
   function isScheduled(task,date){
     const d=date instanceof Date?date:new Date(date+"T12:00:00");
-    return Array.isArray(task.days)&&task.days.includes(d.getDay());
+    return (Array.isArray(task.dates)&&task.dates.includes(localDate(d))) || (Array.isArray(task.days)&&task.days.includes(d.getDay()));
   }
   function isDone(taskId,date=localDate()){return (data.done[date]||[]).includes(taskId);}
   function setDone(taskId,checked,date=localDate()){
@@ -74,7 +81,7 @@
     const done=isDone(task.id,date);
     return `<div class="task-row ${done?"completed":""}">
       <input class="task-check" type="checkbox" data-task-check="${escapeHtml(task.id)}" data-date="${date}" ${done?"checked":""} aria-label="Valider ${escapeHtml(task.name)}">
-      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category)} · ${task.days.length===7?"Tous les jours":task.days.map(d=>SHORT_DAYS[d]).join(" ")}</div></div>
+      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category)} · ${Array.isArray(task.dates)&&task.dates.includes(date)?"Une seule fois · "+new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(date+"T12:00:00")):task.days.length===7?"Tous les jours":task.days.map(d=>SHORT_DAYS[d]).join(" ")}</div></div>
       ${editable?`<div class="task-actions"><button class="mini-action" data-edit-task="${escapeHtml(task.id)}" aria-label="Modifier">Modifier</button><button class="mini-action" data-delete-task="${escapeHtml(task.id)}" aria-label="Supprimer">✕</button></div>`:""}
     </div>`;
   }
@@ -217,6 +224,7 @@
   function applyCloudPayload(payload){
     if(!payload||payload.version!==1||!Array.isArray(payload.tasks)||!payload.done||typeof payload.done!=="object")throw new Error("Les données de cette clé sont invalides.");
     data={...defaultData(),...payload,focusStats:payload.focusStats||{}};
+    ensureOneOffTask();
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));renderAll();
   }
   function setSyncStatus(text,offline=false){
@@ -257,7 +265,7 @@
   }
   async function initializeSync(){
     const key=localStorage.getItem(SYNC_KEY);if(!key)return;
-    try{syncReady=false;const remote=await rpc("onixar_get_sync",{p_key:key});if(remote)applyCloudPayload(remote);syncReady=true;setSyncStatus("Synchronisé");}
+    try{syncReady=false;const remote=await rpc("onixar_get_sync",{p_key:key});if(remote)applyCloudPayload(remote);ensureOneOffTask();localStorage.setItem(STORAGE_KEY,JSON.stringify(data));syncReady=true;await rpc("onixar_save_sync",{p_key:key,p_data:cloudPayload()});setSyncStatus("Synchronisé");}
     catch(error){console.error(error);syncReady=false;setSyncStatus("Hors ligne — données locales conservées",true);}
   }
 
