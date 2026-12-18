@@ -105,9 +105,15 @@
     $("timerSessions").textContent=(data.focusStats[today]||0)+" session"+((data.focusStats[today]||0)>1?"s":"")+" terminée"+((data.focusStats[today]||0)>1?"s":"")+" aujourd’hui";
   }
   function renderTasks(){
-    $("allTaskCount").textContent=data.tasks.length+" tâche"+(data.tasks.length>1?"s":"");
-    const sorted=[...data.tasks].sort((a,b)=>String(a.category||"").localeCompare(String(b.category||""),"fr")||String(a.name||"").localeCompare(String(b.name||""),"fr"));
-    $("allTasks").innerHTML=sorted.length?sorted.map(t=>renderTaskRow(t,localDate(),true)).join(""):'<div class="empty-state">Aucune tâche. Crée ta première tâche.</div>';
+    const today=localDate();
+    const dueToday=tasksForDate(today).sort((a,b)=>
+      String(a.category||"").localeCompare(String(b.category||""),"fr")||
+      String(a.name||"").localeCompare(String(b.name||""),"fr")
+    );
+    $("allTaskCount").textContent=dueToday.length+" tâche"+(dueToday.length>1?"s":"")+" aujourd’hui";
+    $("allTasks").innerHTML=dueToday.length
+      ?dueToday.map(task=>renderTaskRow(task,today,true)).join("")
+      :'<div class="empty-state">Aucune tâche prévue aujourd’hui.</div>';
   }
   function renderAll(){
     renderOverview();renderTasks();
