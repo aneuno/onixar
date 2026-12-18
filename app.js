@@ -29,6 +29,7 @@
   let calendarYear = new Date().getFullYear();
   let historyYear = new Date().getFullYear();
   let selectedCategory = null;
+  let selectedTaskId = "";
   let syncReady = false, syncTimer = null, isSyncing = false;
   let timerMode = "focus", timerSeconds = 25*60, timerRemaining = 25*60, timerRunning = false, timerInterval = null, timerEndAt = null;
   const timerDurations = {focus:25*60,short:5*60,long:15*60};
@@ -77,11 +78,19 @@
     save();renderAll();
   }
   function tasksForDate(date=localDate()){return data.tasks.filter(task=>isScheduled(task,date));}
+  function taskScheduleLabel(task){
+    const dates=Array.isArray(task.dates)?task.dates:[];
+    const days=Array.isArray(task.days)?task.days:[];
+    if(dates.length)return "Une seule fois · "+dates.map(date=>new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(date+"T12:00:00"))).join(", ");
+    if(days.length===7)return "Tous les jours";
+    if(days.length)return days.slice().sort((a,b)=>a-b).map(day=>DAYS[day]).join(" · ");
+    return "Aucune répétition définie";
+  }
   function renderTaskRow(task,date,editable=false){
     const done=isDone(task.id,date);
     return `<div class="task-row ${done?"completed":""}">
       <input class="task-check" type="checkbox" data-task-check="${escapeHtml(task.id)}" data-date="${date}" ${done?"checked":""} aria-label="Valider ${escapeHtml(task.name)}">
-      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category)} · ${Array.isArray(task.dates)&&task.dates.length?"Une seule fois · "+new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"long",year:"numeric"}).format(new Date(task.dates[0]+"T12:00:00")):task.days.length===7?"Tous les jours":task.days.map(d=>SHORT_DAYS[d]).join(" ")}</div></div>
+      <div class="task-main"><div class="task-name">${escapeHtml(task.name)}</div><div class="task-category">${escapeHtml(task.category||"Sans catégorie")} · ${escapeHtml(taskScheduleLabel(task))}</div></div>
       ${editable?`<div class="task-actions"><button class="mini-action" data-edit-task="${escapeHtml(task.id)}" aria-label="Modifier">Modifier</button><button class="mini-action" data-delete-task="${escapeHtml(task.id)}" aria-label="Supprimer">✕</button></div>`:""}
     </div>`;
   }
@@ -120,9 +129,9 @@
     event.preventDefault();
     const id=$("taskId").value,name=$("taskName").value.trim(),category=$("taskCategory").value.trim();
     const days=[...document.querySelectorAll("#weekdayPicker input:checked")].map(el=>Number(el.value));
-    if(!name||!category||!days.length){toast("Renseigne tous les champs et au moins un jour.");return;}
-    if(id){const task=data.tasks.find(t=>t.id===id);if(task)Object.assign(task,{name,category,days});}
-    else data.tasks.push({id:makeId(),name,category,days});
+    if(!name||!category||!days.length){toast("Renseigne le nom, la catégorie et au moins un jour.");return;}
+    if(id){const task=data.tasks.find(t=>t.id===id);if(task)Object.assign(task,{name,category,days,dates:[]});}
+    else data.tasks.push({id:makeId(),name,category,days,dates:[]});
     save();$("taskDialog").close();renderAll();toast("Tâche enregistrée.");
   }
   function deleteTask(id){
@@ -175,13 +184,26 @@
     while(date<end){if(isScheduled(task,date))count++;date.setDate(date.getDate()+1);}return count;
   }
   function renderTaskHistory(){
-    $("historyDetailTitle").textContent=selectedCategory?"Détail · "+selectedCategory:"Détail des validations";
-    const tasks=data.tasks.filter(t=>!selectedCategory||t.category===selectedCategory);
-    $("taskHistory").innerHTML=tasks.length?tasks.map(task=>{
-      const dates=yearEntries(historyYear).filter(e=>e.id===task.id).map(e=>e.date).sort();
-      const last=dates.length?new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(dates[dates.length-1]+"T12:00:00")):"Aucune validation";
-      return `<div class="history-category"><div class="history-category-top"><strong>${escapeHtml(task.name)}</strong><span>${dates.length} validation(s)</span></div><div class="history-category-top" style="margin-top:7px"><span>${escapeHtml(task.category)}</span><span>Dernière : ${last}</span></div></div>`;
-    }).join(""):'<div class="empty-state">Aucune tâche dans cette catégorie.</div>';
+    const tasks=data.tasks.filter(task=>!selectedCategory||task.category===selectedCategory);
+    if(selectedTaskId&&!tasks.some(task=>task.id===selectedTaskId))selectedTaskId="";
+    $("historyTaskSelect").innerHTML='<option value="">Toutes les activités</option>'+tasks
+      .slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"))
+      .map(task=>'<option value="'+escapeHtml(task.id)+'">'+escapeHtml(task.name)+'</option>').join("");
+    $("historyTaskSelect").value=selectedTaskId;
+    $("historyDetailTitle").textContent=selectedTaskId
+      ? "Historique · "+(data.tasks.find(task=>task.id===selectedTaskId)?.name||"Activité")
+      : selectedCategory?"Détail · "+selectedCategory:"Historique des activités";
+    const visibleTasks=selectedTaskId?tasks.filter(task=>task.id===selectedTaskId):tasks;
+    const entries=yearEntries(historyYear);
+    $("taskHistory").innerHTML=visibleTasks.length?visibleTasks.map(task=>{
+      const dates=entries.filter(entry=>entry.id===task.id).map(entry=>entry.date).sort();
+      const scheduled=countScheduledDays(task,historyYear);
+      const pct=scheduled?Math.round(dates.length/scheduled*100):0;
+      const dateList=dates.length?dates.slice().reverse().map(date=>
+        '<span class="history-date">'+new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium"}).format(new Date(date+"T12:00:00"))+'</span>'
+      ).join(""):'<span class="muted small">Aucune validation cette année.</span>';
+      return '<div class="history-category"><div class="history-category-top"><strong>'+escapeHtml(task.name)+'</strong><span>'+dates.length+' / '+scheduled+' · '+pct+'%</span></div><div class="history-bar"><span style="width:'+Math.min(100,pct)+'%"></span></div><div class="history-dates">'+dateList+'</div></div>';
+    }).join(""):'<div class="empty-state">Aucune activité dans cette sélection.</div>';
   }
 
   function updateTimerDisplay(){
@@ -291,7 +313,7 @@
     const check=event.target.closest("[data-task-check]");if(check)setDone(check.dataset.taskCheck,check.checked,check.dataset.date);
     const edit=event.target.closest("[data-edit-task]");if(edit)openTaskDialog(data.tasks.find(t=>t.id===edit.dataset.editTask));
     const del=event.target.closest("[data-delete-task]");if(del)deleteTask(del.dataset.deleteTask);
-    const category=event.target.closest("[data-category]");if(category){selectedCategory=category.dataset.category;renderTaskHistory();}
+    const category=event.target.closest("[data-category]");if(category){selectedCategory=category.dataset.category;selectedTaskId="";renderTaskHistory();}
     const mode=event.target.closest("[data-mode]");if(mode)setTimerMode(mode.dataset.mode);
     if(event.target.closest("[data-close-dialog]"))event.target.closest("dialog").close();
   });
@@ -300,6 +322,7 @@
   $("timerReset").addEventListener("click",()=>{stopTimer();timerRemaining=timerDurations[timerMode];updateTimerDisplay();});
   $("prevYear").addEventListener("click",()=>{calendarYear--;renderCalendar();});
   $("nextYear").addEventListener("click",()=>{calendarYear++;renderCalendar();});
+  $("historyTaskSelect").addEventListener("change",event=>{selectedTaskId=event.target.value;renderTaskHistory();});
   $("historyPrevYear").addEventListener("click",()=>{historyYear--;renderHistory();});
   $("historyNextYear").addEventListener("click",()=>{historyYear++;renderHistory();});
   $("syncButton").addEventListener("click",()=>{$("syncKeyInput").value=localStorage.getItem(SYNC_KEY)||"";$("syncMessage").textContent="";$("syncDialog").showModal();});
