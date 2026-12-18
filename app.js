@@ -141,7 +141,7 @@
   }
   function calendarTasks(){
     return data.tasks.filter(task=>
-      (!selectedCalendarCategory||String(task.category||"")===selectedCalendarCategory) &&
+      (!selectedCalendarCategory||String(task.category||"Sans catégorie")===selectedCalendarCategory) &&
       (!selectedCalendarTask||task.id===selectedCalendarTask)
     );
   }
@@ -305,8 +305,8 @@
   $("taskForm").addEventListener("submit",saveTask);
   $("timerStart").addEventListener("click",startTimer);
   $("timerReset").addEventListener("click",()=>{stopTimer();timerRemaining=timerDurations[timerMode];updateTimerDisplay();});
-  $("prevYear").addEventListener("click",()=>{calendarYear--;renderCalendar();});
-  $("nextYear").addEventListener("click",()=>{calendarYear++;renderCalendar();});
+  $("prevYear").addEventListener("click",()=>{calendarYear--;if(!selectedCalendarDate.startsWith(String(calendarYear)))selectedCalendarDate=calendarYear+"-01-01";renderCalendar();});
+  $("nextYear").addEventListener("click",()=>{calendarYear++;if(!selectedCalendarDate.startsWith(String(calendarYear)))selectedCalendarDate=calendarYear+"-01-01";renderCalendar();});
   $("calendarCategory").addEventListener("change",event=>{selectedCalendarCategory=event.target.value;selectedCalendarTask="";renderCalendar();});
   $("calendarTask").addEventListener("change",event=>{selectedCalendarTask=event.target.value;renderCalendar();});
   $("yearCalendar").addEventListener("click",event=>{const cell=event.target.closest("[data-date]");if(!cell)return;selectedCalendarDate=cell.dataset.date;renderCalendar();});
